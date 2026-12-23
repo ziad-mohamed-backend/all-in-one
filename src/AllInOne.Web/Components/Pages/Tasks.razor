@@ -1,11 +1,656 @@
 @page "/tasks"
 @attribute [Authorize]
+@inject IServiceScopeFactory ScopeFactory
+@inject AuthenticationStateProvider AuthState
+@inject NavigationManager Navigation
+@implements IDisposable
 
 <PageTitle>Tasks</PageTitle>
 
-<section class="empty-state">
-    <span class="page-kicker">Tasks</span>
-    <h1>Task boards are next</h1>
-    <p>This is where the team will create projects, assign people, and move work from To Do to Done.</p>
-    <span class="pill pill-soon">Coming in phase 2</span>
-</section>
+<div class="tasks-page">
+    <div class="cu-viewbar">
+        <div class="cu-views">
+            <button type="button" class="cu-view @(_listView ? null : "active")" @onclick="() => _listView = false">Board</button>
+            <button type="button" class="cu-view @(_listView ? "active" : null)" @onclick="() => _listView = true">List</button>
+        </div>
+        <div class="tasks-actions">
+            @if (_canManage)
+            {
+                <button type="button" class="cu-action" @onclick="() => _showProjectForm = !_showProjectForm">New List</button>
+                <button type="button" class="cu-action cu-action-primary" @onclick="() => OpenCreate()">+ Task</button>
+            }
+        </div>
+    </div>
+
+    <div class="cu-toolbar">
+        <div class="cu-filters">
+            <FilterSelect Value="@_projectId" ValueChanged="OnProjectFilter" Options="@ProjectOptions" />
+            <FilterSelect Value="@_assigneeId" ValueChanged="OnAssigneeFilter" Options="@AssigneeOptions" />
+            <label class="filter-check">
+                <input type="checkbox" @bind="_mineOnly" @bind:after="OnMineChanged" />
+                Me
+            </label>
+            <label class="filter-check">
+                <input type="checkbox" @bind="_overdueOnly" @bind:after="ReloadAsync" />
+                Overdue
+            </label>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(_error) && !_showTaskForm)
+    {
+        <div class="alert alert-danger" style="margin: 0 16px 12px;">@_error</div>
+    }
+
+    @if (_showProjectForm && _canManage)
+    {
+        <section class="panel compact-panel" style="margin: 0 16px 12px;">
+            <h2>New list</h2>
+            <div class="inline-form">
+                <input @bind="_projectName" placeholder="List name" />
+                <input @bind="_projectDescription" placeholder="Description" />
+                <button type="button" class="cu-create" @onclick="CreateProjectAsync">Create</button>
+            </div>
+        </section>
+    }
+
+    <TaskComposer Visible="@_showTaskForm"
+                  IsEdit="@(_editingId is not null)"
+                  CanManage="@_canManage"
+                  Form="@_form"
+                  Projects="@_projects"
+                  People="@_people"
+                  Error="@_error"
+                  OnCancel="CloseForm"
+                  OnSave="SaveTaskAsync" />
+
+    @if (_listView)
+    {
+        <div class="task-list">
+            @foreach (var column in _columns)
+            {
+                var group = _cards.Where(c => c.Status == column).ToList();
+                <section class="list-group">
+                    <h3>
+                        <span class="cu-status @StatusClass(column)">@TaskService.StatusLabel(column)</span>
+                        <span class="count">@group.Count</span>
+                    </h3>
+                    @foreach (var card in group)
+                    {
+                        <button type="button" class="list-row" @onclick="() => OpenTaskAsync(card.Id)">
+                            <strong>@card.Title</strong>
+                            <span>@(card.AssigneeName ?? "Unassigned")</span>
+                            <span class="flag @card.Priority.ToString().ToLowerInvariant()">@card.Priority</span>
+                            <span>@(card.DueDate?.ToString("dd MMM") ?? "—")</span>
+                        </button>
+                    }
+                    @if (_canManage)
+                    {
+                        <button type="button" class="add-task-row" @onclick="() => OpenCreate(column)">+ Add Task</button>
+                    }
+                </section>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="task-board">
+            @foreach (var column in _columns)
+            {
+                var group = _cards.Where(c => c.Status == column).ToList();
+                <section class="task-column" @ondragover:preventDefault @ondrop="() => DropAsync(column)">
+                    <header>
+                        <span class="cu-status @StatusClass(column)">@TaskService.StatusLabel(column)</span>
+                        <span class="count">@group.Count</span>
+                        @if (_canManage)
+                        {
+                            <button type="button" class="col-add" title="Add task" @onclick="() => StartQuickAdd(column)">+</button>
+                        }
+                    </header>
+                    <div class="task-column-body">
+                        @foreach (var card in group)
+                        {
+                            <button type="button"
+                                    class="task-card @(card.Overdue ? "overdue" : null) @(_selected?.Id == card.Id ? "selected" : null)"
+                                    draggable="true"
+                                    @ondragstart="() => _dragId = card.Id"
+                                    @onclick="() => OpenTaskAsync(card.Id)">
+                                <strong>@card.Title</strong>
+                                <div class="task-card-foot">
+                                    <span class="assignee-chip">
+                                        <span class="avatar sm">@Initials(card.AssigneeName ?? "U")</span>
+                                        @(card.AssigneeName ?? "Unassigned")
+                                    </span>
+                                    <span class="flag @card.Priority.ToString().ToLowerInvariant()">@card.Priority</span>
+                                </div>
+                                @if (card.DueDate is DateTime due)
+                                {
+                                    <span class="task-due @(card.Overdue ? "overdue" : null)">@due.ToString("dd MMM")</span>
+                                }
+                            </button>
+                        }
+
+                        @if (_quickStatus == column)
+                        {
+                            <div class="quick-add">
+                                <input @bind="_quickTitle" @bind:event="oninput" @onkeydown="QuickAddKey" placeholder="Task Name" />
+                            </div>
+                        }
+                        else if (_canManage)
+                        {
+                            <button type="button" class="add-task-row" @onclick="() => StartQuickAdd(column)">+ Add Task</button>
+                        }
+                    </div>
+                </section>
+            }
+        </div>
+    }
+</div>
+
+@if (_selected is not null)
+{
+    <aside class="task-drawer">
+        <div class="task-drawer-top">
+            <span class="muted">@_selected.ProjectName</span>
+            <button type="button" class="link-button" @onclick="CloseTask">Close</button>
+        </div>
+        <div class="task-drawer-body">
+            <h2>@_selected.Title</h2>
+            <div class="cu-field-row">
+                <span class="cu-status @StatusClass(_selected.Status)">@TaskService.StatusLabel(_selected.Status)</span>
+                <span class="cu-field">@(_selected.AssigneeName ?? "Unassigned")</span>
+                <span class="cu-field flag @_selected.Priority.ToString().ToLowerInvariant()">@_selected.Priority</span>
+                @if (_selected.DueDate is DateTime due)
+                {
+                    <span class="cu-field">Due @due.ToString("dd MMM yyyy")</span>
+                }
+                @if (!string.IsNullOrWhiteSpace(_selected.Labels))
+                {
+                    <span class="cu-field">@_selected.Labels</span>
+                }
+            </div>
+
+            @if (_canEditSelected)
+            {
+                <div class="drawer-move">
+                    @foreach (var status in Enum.GetValues<WorkTaskStatus>())
+                    {
+                        <button type="button" class="btn btn-secondary" disabled="@(_selected.Status == status)" @onclick="() => MoveSelectedAsync(status)">
+                            @TaskService.StatusLabel(status)
+                        </button>
+                    }
+                    <button type="button" class="btn btn-secondary" @onclick="OpenEdit">Edit</button>
+                </div>
+            }
+
+            <p class="task-description">@(string.IsNullOrWhiteSpace(_selected.Description) ? "Add a description..." : _selected.Description)</p>
+
+            <h3>Comments</h3>
+            <div class="comment-list">
+                @foreach (var comment in _selected.Comments)
+                {
+                    <article>
+                        <strong>@comment.AuthorName</strong>
+                        <span>@comment.CreatedAt.ToLocalTime().ToString("dd MMM HH:mm")</span>
+                        <p>@comment.Body</p>
+                    </article>
+                }
+            </div>
+            <div class="inline-form">
+                <input @bind="_comment" placeholder="Write a comment" />
+                <button type="button" class="cu-create" @onclick="AddCommentAsync">Send</button>
+            </div>
+
+            <h3>Attachments</h3>
+            <ul class="attach-list">
+                @foreach (var file in _selected.Attachments)
+                {
+                    <li><a href="@($"tasks/attachments/{file.Id}")">@file.FileName</a> <span class="muted">@FormatSize(file.Size)</span></li>
+                }
+            </ul>
+            <InputFile OnChange="UploadAsync" />
+
+            <h3>Activity</h3>
+            <ul class="activity-list">
+                @foreach (var item in _selected.Activities)
+                {
+                    <li><strong>@item.ActorName</strong> @item.Message <span>@item.CreatedAt.ToLocalTime().ToString("dd MMM HH:mm")</span></li>
+                }
+            </ul>
+        </div>
+    </aside>
+}
+
+@code {
+    private readonly WorkTaskStatus[] _columns = Enum.GetValues<WorkTaskStatus>();
+    private List<ProjectDto> _projects = [];
+    private List<PersonDto> _people = [];
+    private List<TaskCardDto> _cards = [];
+    private TaskDetailDto? _selected;
+    private TaskUpsertModel _form = new();
+    private Guid? _editingId;
+    private Guid? _dragId;
+    private string _userId = "";
+    private bool _canManage;
+    private bool _mineOnly;
+    private bool _overdueOnly;
+    private bool _listView;
+    private string _projectId = "";
+    private string _assigneeId = "";
+    private string _comment = "";
+    private string _projectName = "";
+    private string _projectDescription = "";
+    private string _quickTitle = "";
+    private WorkTaskStatus? _quickStatus;
+    private string? _error;
+    private bool _showTaskForm;
+    private bool _showProjectForm;
+    private bool _openedCreateQuery;
+
+    private bool _canEditSelected =>
+        _selected is not null && (_canManage || string.Equals(_selected.AssigneeId, _userId, StringComparison.Ordinal));
+
+    [SupplyParameterFromQuery(Name = "view")]
+    public string? View { get; set; }
+
+    [SupplyParameterFromQuery(Name = "project")]
+    public Guid? Project { get; set; }
+
+    [SupplyParameterFromQuery(Name = "id")]
+    public Guid? TaskId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "create")]
+    public string? Create { get; set; }
+
+    [SupplyParameterFromQuery(Name = "assignee")]
+    public string? Assignee { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Navigation.LocationChanged += OnLocationChanged;
+        await LoadIdentityAsync();
+        ApplyQuery();
+        await ReloadAsync();
+        await OpenFromQueryAsync();
+        OpenCreateFromQuery();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_userId))
+        {
+            return;
+        }
+
+        ApplyQuery();
+        await ReloadAsync();
+        await OpenFromQueryAsync();
+        OpenCreateFromQuery();
+    }
+
+    private void ApplyQuery()
+    {
+        _mineOnly = string.Equals(View, "mine", StringComparison.OrdinalIgnoreCase);
+        _overdueOnly = string.Equals(View, "overdue", StringComparison.OrdinalIgnoreCase);
+        _projectId = Project?.ToString() ?? "";
+        if (_mineOnly)
+        {
+            _assigneeId = "";
+        }
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+
+    private async Task LoadIdentityAsync()
+    {
+        var state = await AuthState.GetAuthenticationStateAsync();
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = await userManager.GetUserAsync(state.User);
+        if (user is null)
+        {
+            return;
+        }
+
+        _userId = user.Id;
+        var roles = await userManager.GetRolesAsync(user);
+        _canManage = roles.Contains(AppRoles.Owner) || roles.Contains(AppRoles.TeamLead);
+    }
+
+    private async Task ReloadAsync()
+    {
+        if (!_showTaskForm)
+        {
+            _error = null;
+        }
+
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        var tasks = scope.ServiceProvider.GetRequiredService<ITaskService>();
+        _projects = (await tasks.GetProjectsAsync()).ToList();
+        _people = (await tasks.GetPeopleAsync()).ToList();
+        _cards = (await tasks.GetBoardAsync(CurrentFilter(), _userId)).ToList();
+        if (_selected is not null)
+        {
+            _selected = await tasks.GetTaskAsync(_selected.Id);
+        }
+    }
+
+    private TaskBoardFilter CurrentFilter() => new()
+    {
+        ProjectId = Guid.TryParse(_projectId, out var projectId) ? projectId : null,
+        AssigneeId = string.IsNullOrWhiteSpace(_assigneeId) ? null : _assigneeId,
+        MineOnly = _mineOnly,
+        OverdueOnly = _overdueOnly
+    };
+
+    private IReadOnlyList<FilterSelect.FilterOption> ProjectOptions =>
+        [new("", "All lists"), .._projects.Select(p => new FilterSelect.FilterOption(p.Id.ToString(), p.Name))];
+
+    private IReadOnlyList<FilterSelect.FilterOption> AssigneeOptions =>
+        [new("", "Everyone"), .._people.Select(p => new FilterSelect.FilterOption(p.Id, p.Name))];
+
+    private async Task OnProjectFilter(string value)
+    {
+        _projectId = value;
+        await ReloadAsync();
+    }
+
+    private async Task OnAssigneeFilter(string value)
+    {
+        _assigneeId = value;
+        await OnAssigneeChanged();
+    }
+
+    private async Task OnMineChanged()
+    {
+        if (_mineOnly)
+        {
+            _assigneeId = "";
+        }
+
+        await ReloadAsync();
+    }
+
+    private async Task OnAssigneeChanged()
+    {
+        if (!string.IsNullOrWhiteSpace(_assigneeId))
+        {
+            _mineOnly = false;
+        }
+
+        await ReloadAsync();
+    }
+
+    private async Task OpenFromQueryAsync()
+    {
+        if (TaskId is Guid id)
+        {
+            await OpenTaskAsync(id);
+        }
+    }
+
+    private async Task OpenTaskAsync(Guid id)
+    {
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        var tasks = scope.ServiceProvider.GetRequiredService<ITaskService>();
+        _selected = await tasks.GetTaskAsync(id);
+        _comment = "";
+    }
+
+    private void CloseTask() => _selected = null;
+
+    private void OpenCreate(WorkTaskStatus status = WorkTaskStatus.ToDo)
+    {
+        _editingId = null;
+        _quickStatus = null;
+        _form = new TaskUpsertModel
+        {
+            ProjectId = Guid.TryParse(_projectId, out var projectId) ? projectId : _projects.FirstOrDefault()?.Id ?? Guid.Empty,
+            AssigneeId = string.IsNullOrWhiteSpace(Assignee) ? _userId : Assignee,
+            Status = status
+        };
+        _showTaskForm = true;
+    }
+
+    private void OpenCreateFromQuery()
+    {
+        if (_openedCreateQuery || !_canManage || !string.Equals(Create, "1", StringComparison.Ordinal) || _showTaskForm)
+        {
+            return;
+        }
+
+        _openedCreateQuery = true;
+        OpenCreate();
+    }
+
+    private void StartQuickAdd(WorkTaskStatus status)
+    {
+        _quickStatus = status;
+        _quickTitle = "";
+    }
+
+    private async Task QuickAddKey(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape")
+        {
+            _quickStatus = null;
+            return;
+        }
+
+        if (args.Key != "Enter" || string.IsNullOrWhiteSpace(_quickTitle) || _quickStatus is null)
+        {
+            return;
+        }
+
+        _error = null;
+        try
+        {
+            await using var scope = ScopeFactory.CreateAsyncScope();
+            var tasks = scope.ServiceProvider.GetRequiredService<ITaskService>();
+            var created = await tasks.CreateTaskAsync(new TaskUpsertModel
+            {
+                ProjectId = Guid.TryParse(_projectId, out var projectId) ? projectId : _projects.FirstOrDefault()?.Id ?? Guid.Empty,
+                Title = _quickTitle,
+                Status = _quickStatus.Value,
+                AssigneeId = string.IsNullOrWhiteSpace(_assigneeId) ? null : _assigneeId
+            }, _userId, _canManage);
+            _quickTitle = "";
+            _quickStatus = null;
+            await ReloadAsync();
+            await OpenTaskAsync(created);
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private async Task DropAsync(WorkTaskStatus status)
+    {
+        if (_dragId is not Guid id)
+        {
+            return;
+        }
+
+        _error = null;
+        try
+        {
+            await using var scope = ScopeFactory.CreateAsyncScope();
+            var tasks = scope.ServiceProvider.GetRequiredService<ITaskService>();
+            await tasks.MoveTaskAsync(id, status, _userId, _canManage);
+            _dragId = null;
+            await ReloadAsync();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private void OpenEdit()
+    {
+        if (_selected is null)
+        {
+            return;
+        }
+
+        _editingId = _selected.Id;
+        _form = new TaskUpsertModel
+        {
+            ProjectId = _selected.ProjectId,
+            Title = _selected.Title,
+            Description = _selected.Description,
+            AssigneeId = _selected.AssigneeId,
+            Priority = _selected.Priority,
+            DueDate = _selected.DueDate,
+            Status = _selected.Status,
+            Labels = _selected.Labels
+        };
+        _showTaskForm = true;
+    }
+
+    private void CloseForm()
+    {
+        _showTaskForm = false;
+        _editingId = null;
+    }
+
+    private async Task SaveTaskAsync()
+    {
+        _error = null;
+        try
+        {
+            await using var scope = ScopeFactory.CreateAsyncScope();
+            var tasks = scope.ServiceProvider.GetRequiredService<ITaskService>();
+            if (_editingId is Guid id)
+            {
+                await tasks.UpdateTaskAsync(id, _form, _userId, _canManage);
+                await OpenTaskAsync(id);
+            }
+            else
+            {
+                var created = await tasks.CreateTaskAsync(_form, _userId, _canManage);
+                await OpenTaskAsync(created);
+            }
+
+            CloseForm();
+            await ReloadAsync();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private async Task CreateProjectAsync()
+    {
+        _error = null;
+        try
+        {
+            await using var scope = ScopeFactory.CreateAsyncScope();
+            var tasks = scope.ServiceProvider.GetRequiredService<ITaskService>();
+            var project = await tasks.CreateProjectAsync(_projectName, _projectDescription, _userId, _canManage);
+            _projectName = "";
+            _projectDescription = "";
+            _showProjectForm = false;
+            _projectId = project.Id.ToString();
+            await ReloadAsync();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private async Task MoveSelectedAsync(WorkTaskStatus status)
+    {
+        if (_selected is null)
+        {
+            return;
+        }
+
+        _error = null;
+        try
+        {
+            await using var scope = ScopeFactory.CreateAsyncScope();
+            var tasks = scope.ServiceProvider.GetRequiredService<ITaskService>();
+            await tasks.MoveTaskAsync(_selected.Id, status, _userId, _canManage);
+            await ReloadAsync();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private async Task AddCommentAsync()
+    {
+        if (_selected is null)
+        {
+            return;
+        }
+
+        _error = null;
+        try
+        {
+            await using var scope = ScopeFactory.CreateAsyncScope();
+            var tasks = scope.ServiceProvider.GetRequiredService<ITaskService>();
+            await tasks.AddCommentAsync(_selected.Id, _comment, _userId);
+            _comment = "";
+            await OpenTaskAsync(_selected.Id);
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private async Task UploadAsync(InputFileChangeEventArgs args)
+    {
+        if (_selected is null)
+        {
+            return;
+        }
+
+        _error = null;
+        try
+        {
+            var file = args.File;
+            await using var stream = file.OpenReadStream(10 * 1024 * 1024);
+            await using var scope = ScopeFactory.CreateAsyncScope();
+            var tasks = scope.ServiceProvider.GetRequiredService<ITaskService>();
+            await tasks.AddAttachmentAsync(_selected.Id, file.Name, file.ContentType, stream, _userId);
+            await OpenTaskAsync(_selected.Id);
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private static string StatusClass(WorkTaskStatus status) => status switch
+    {
+        WorkTaskStatus.InProgress => "progress",
+        WorkTaskStatus.InReview => "review",
+        WorkTaskStatus.Done => "done",
+        _ => "todo"
+    };
+
+    private static string Initials(string name)
+    {
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0)
+        {
+            return "U";
+        }
+
+        return parts.Length == 1
+            ? parts[0][..1].ToUpperInvariant()
+            : $"{parts[0][0]}{parts[^1][0]}".ToUpperInvariant();
+    }
+
+    private static string FormatSize(long size) =>
+        size < 1024 ? $"{size} B" : size < 1024 * 1024 ? $"{size / 1024.0:0.#} KB" : $"{size / (1024.0 * 1024.0):0.#} MB";
+}

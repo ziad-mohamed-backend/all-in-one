@@ -1,4 +1,6 @@
 using AllInOne.Application;
+using AllInOne.Application.Chat;
+using AllInOne.Application.Tasks;
 using AllInOne.Infrastructure;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -7,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using AllInOne.Web.Components;
 using AllInOne.Web.Components.Account;
 using AllInOne.Web.Data;
+using AllInOne.Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -17,6 +20,8 @@ builder.Services.AddInfrastructure();
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+builder.Services.Configure<Microsoft.AspNetCore.SignalR.HubOptions>(options =>
+    options.MaximumReceiveMessageSize = 64 * 1024 * 1024);
 
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddScoped<IdentityRedirectManager>();
@@ -55,10 +60,19 @@ builder.Services.AddIdentityCore<ApplicationUser>(options =>
     .AddDefaultTokenProviders();
 
 builder.Services.AddSingleton<IEmailSender<ApplicationUser>, IdentityNoOpEmailSender>();
+builder.Services.AddScoped<ITaskService, TaskService>();
+builder.Services.AddScoped<IChatService, ChatService>();
+builder.Services.AddSingleton<ChatBroadcaster>();
+builder.Services.AddSingleton<PresenceTracker>();
+builder.Services.AddSingleton<MediaCompressor>();
 
 var app = builder.Build();
 
 await IdentitySeed.InitializeAsync(app.Services, app.Configuration);
+using (var scope = app.Services.CreateScope())
+{
+    await scope.ServiceProvider.GetRequiredService<ITaskService>().EnsureSeedAsync();
+}
 
 if (app.Environment.IsDevelopment())
 {
@@ -85,5 +99,27 @@ app.MapRazorComponents<App>()
 app.MapAdditionalIdentityEndpoints();
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok", app = "Expertex" }));
+
+app.MapGet("/tasks/attachments/{id:guid}", async (Guid id, ITaskService tasks) =>
+{
+    var file = await tasks.GetAttachmentAsync(id);
+    if (file is null)
+    {
+        return Results.NotFound();
+    }
+
+    return Results.File(file.Value.StoredPath, fileDownloadName: file.Value.Meta.FileName);
+}).RequireAuthorization();
+
+app.MapGet("/chat/attachments/{id:guid}", async (Guid id, IChatService chat) =>
+{
+    var file = await chat.GetAttachmentAsync(id);
+    if (file is null)
+    {
+        return Results.NotFound();
+    }
+
+    return Results.File(file.Value.StoredPath, file.Value.Meta.ContentType, file.Value.Meta.FileName);
+}).RequireAuthorization();
 
 app.Run();

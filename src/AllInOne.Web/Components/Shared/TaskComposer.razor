@@ -1,0 +1,85 @@
+@if (Visible)
+{
+    <div class="cu-overlay" @onclick="CancelAsync">
+        <div class="cu-modal" @onclick:stopPropagation="true">
+            <div class="cu-modal-head">
+                <label class="cu-chip">
+                    <select @bind="Form.Status">
+                        @foreach (var status in Enum.GetValues<WorkTaskStatus>())
+                        {
+                            <option value="@status">@TaskService.StatusLabel(status)</option>
+                        }
+                    </select>
+                </label>
+                <button type="button" class="link-button" @onclick="CancelAsync">Close</button>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(Error))
+            {
+                <div class="alert alert-danger">@Error</div>
+            }
+
+            <input class="cu-title" @bind="Form.Title" @bind:event="oninput" placeholder="Task Name" />
+            <textarea class="cu-description" rows="3" @bind="Form.Description" placeholder="Add description"></textarea>
+
+            <div class="cu-chip-row">
+                <label class="cu-chip">
+                    List
+                    <select @bind="Form.ProjectId" disabled="@(!CanManage && IsEdit)">
+                        @foreach (var project in Projects)
+                        {
+                            <option value="@project.Id">@project.Name</option>
+                        }
+                    </select>
+                </label>
+                <label class="cu-chip">
+                    Assignee
+                    <select @bind="Form.AssigneeId" disabled="@(!CanManage)">
+                        <option value="">Unassigned</option>
+                        @foreach (var person in People)
+                        {
+                            <option value="@person.Id">@person.Name</option>
+                        }
+                    </select>
+                </label>
+                <label class="cu-chip">
+                    Due
+                    <input type="date" @bind="Form.DueDate" />
+                </label>
+                <label class="cu-chip">
+                    Priority
+                    <select @bind="Form.Priority">
+                        @foreach (var priority in Enum.GetValues<WorkTaskPriority>())
+                        {
+                            <option value="@priority">@priority</option>
+                        }
+                    </select>
+                </label>
+                <label class="cu-chip">
+                    Tags
+                    <input @bind="Form.Labels" placeholder="backend, urgent" />
+                </label>
+            </div>
+
+            <div class="cu-modal-foot">
+                <button type="button" class="btn btn-secondary" @onclick="CancelAsync">Cancel</button>
+                <button type="button" class="cu-create" @onclick="SaveAsync">@(IsEdit ? "Save" : "Create Task")</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public bool IsEdit { get; set; }
+    [Parameter] public bool CanManage { get; set; }
+    [Parameter] public TaskUpsertModel Form { get; set; } = new();
+    [Parameter] public IReadOnlyList<ProjectDto> Projects { get; set; } = [];
+    [Parameter] public IReadOnlyList<PersonDto> People { get; set; } = [];
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+    [Parameter] public EventCallback OnSave { get; set; }
+
+    private Task CancelAsync() => OnCancel.InvokeAsync();
+    private Task SaveAsync() => OnSave.InvokeAsync();
+}

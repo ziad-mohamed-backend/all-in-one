@@ -9,3 +9,4 @@ appsettings.*.local.json
 .env
 .env.*
 *.WebView2/
+App_Data/

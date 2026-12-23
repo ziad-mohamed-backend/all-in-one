@@ -1,0 +1,41 @@
+<div class="cu-select @(_open ? "open" : null)">
+    <button type="button" class="cu-select-btn" @onclick="Toggle" @onclick:stopPropagation="true">
+        <span>@SelectedLabel</span>
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 7.5 10 12l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    @if (_open)
+    {
+        <div class="cu-select-menu" @onclick:stopPropagation="true">
+            @foreach (var option in Options)
+            {
+                <button type="button" class="cu-select-option @(option.Value == Value ? "active" : null)" @onclick="() => Choose(option.Value)">
+                    @option.Label
+                </button>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public string Value { get; set; } = "";
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+    [Parameter] public IReadOnlyList<FilterOption> Options { get; set; } = [];
+
+    private bool _open;
+
+    private string SelectedLabel =>
+        Options.FirstOrDefault(o => o.Value == Value)?.Label ?? Options.FirstOrDefault()?.Label ?? "";
+
+    private void Toggle() => _open = !_open;
+
+    private async Task Choose(string value)
+    {
+        _open = false;
+        if (!string.Equals(Value, value, StringComparison.Ordinal))
+        {
+            await ValueChanged.InvokeAsync(value);
+        }
+    }
+
+    public sealed record FilterOption(string Value, string Label);
+}

@@ -9,6 +9,21 @@ Internal team workspace. The office PC runs the server. Each employee opens the 
 - App shell: Home, Tasks, Chat, Reviews, Admin
 - Desktop window that loads the server
 
+## Phase 2
+
+- Projects and a task board: To Do, In Progress, In Review, Done
+- Assignment, priority, due date, labels
+- Comments, attachments, and activity
+- Filters: my tasks, person, project, overdue
+- Owner and TeamLead create projects and assign work
+
+## Phase 3
+
+- Live chat in `#general` and direct messages
+- Mentions with `@`
+- Direct message view shows that person's tasks
+- Create or mention a task without leaving the chat
+
 ## Requirements
 
 - .NET 10 SDK

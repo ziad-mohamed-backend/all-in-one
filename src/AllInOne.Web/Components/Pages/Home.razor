@@ -1,4 +1,4 @@
-﻿@page "/"
+@page "/"
 @attribute [Authorize]
 @inject IServiceScopeFactory ScopeFactory
 @inject AuthenticationStateProvider AuthState
@@ -9,6 +9,10 @@
     <span class="page-kicker">Overview</span>
     <h1>Welcome@(string.IsNullOrWhiteSpace(_displayName) ? "" : $", {_displayName}")</h1>
     <p>Expertex keeps tasks, chat, and code review in one workspace for the team.</p>
+    @if (_overdueTasks > 0)
+    {
+        <p class="muted">@_overdueTasks overdue task@(_overdueTasks == 1 ? "" : "s") on the board.</p>
+    }
 </section>
 
 <div class="stat-grid">
@@ -21,21 +25,21 @@
         <strong>@_role</strong>
     </div>
     <div class="stat-card">
-        <span>Workspace</span>
-        <strong>Ready</strong>
+        <span>My open tasks</span>
+        <strong>@_openTasks</strong>
     </div>
 </div>
 
 <div class="card-grid">
     <a class="info-card" href="tasks">
-        <span class="pill pill-soon">Next</span>
+        <span class="pill pill-ready">Ready</span>
         <h2>Tasks</h2>
         <p>Assign work, track status, and see who is doing what.</p>
     </a>
     <a class="info-card" href="chat">
-        <span class="pill pill-soon">Later</span>
+        <span class="pill pill-ready">Ready</span>
         <h2>Chat</h2>
-        <p>Talk with the team without leaving the workspace.</p>
+        <p>Message a teammate, mention them, and see their tasks in the same conversation.</p>
     </a>
     <a class="info-card" href="reviews">
         <span class="pill pill-soon">Later</span>
@@ -48,6 +52,8 @@
     private string _displayName = "";
     private string _email = "";
     private string _role = "";
+    private int _openTasks;
+    private int _overdueTasks;
 
     protected override async Task OnInitializedAsync()
     {
@@ -64,5 +70,9 @@
         _email = user.Email ?? "";
         var roles = await userManager.GetRolesAsync(user);
         _role = roles.FirstOrDefault() ?? "None";
+
+        var tasks = scope.ServiceProvider.GetRequiredService<ITaskService>();
+        _openTasks = await tasks.CountOpenAssignedAsync(user.Id);
+        _overdueTasks = await tasks.CountOverdueAsync();
     }
 }

@@ -1,77 +1,167 @@
-﻿@inherits LayoutComponentBase
+@inherits LayoutComponentBase
 @inject NavigationManager Navigation
 @inject IServiceScopeFactory ScopeFactory
 @inject AuthenticationStateProvider AuthState
+@inject PresenceTracker Presence
+@inject ChatBroadcaster Broadcaster
+@inject IJSRuntime JS
 @implements IDisposable
 
 <AuthorizeView>
     <Authorized>
-        <div class="app-shell">
-            <aside class="rail">
-                <a class="rail-brand" href="" title="@ProductInfo.Name">
-                    <img src="brand/logo-icon-on-dark.svg" alt="@ProductInfo.Name" />
-                </a>
-                <nav class="rail-nav">
-                    <NavLink href="" Match="NavLinkMatch.All" title="Home">Home</NavLink>
-                    <NavLink href="chat" title="Chat">Chat</NavLink>
-                    <NavLink href="tasks" title="Tasks">Tasks</NavLink>
-                    <NavLink href="reviews" title="Reviews">Reviews</NavLink>
-                    <AuthorizeView Roles="@AppRoles.Owner" Context="ownerAuth">
-                        <NavLink href="admin" title="Admin">Admin</NavLink>
-                    </AuthorizeView>
-                </nav>
-            </aside>
-
-            <aside class="sidebar">
-                <div class="sidebar-brand">
-                    <span class="brand-mark">
-                        <img src="brand/logo-icon-on-dark.svg" alt="" />
-                    </span>
-                    <div>
-                        <strong>@ProductInfo.Name</strong>
-                        <small>@ProductInfo.Tagline</small>
-                    </div>
+        <div class="app-shell @(IsChatPage() ? "theme-chat" : IsTasksPage() ? "theme-tasks" : "theme-app")">
+            <header class="app-topbar">
+                <div class="top-history">
+                    <button type="button" title="Back" @onclick="GoBack">
+                        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </button>
+                    <button type="button" title="Forward" @onclick="GoForward">
+                        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4.5 13 10l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </button>
+                    <button type="button" title="History" @onclick="GoHome">
+                        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 6.8V10l2.2 1.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                    </button>
                 </div>
-
-                <div class="sidebar-section">
-                    <div class="nav-label">Channels</div>
-                    <a class="channel-link @(IsChannel("general") ? "active" : null)" href="chat?channel=general"># general</a>
-                </div>
-
-                <div class="sidebar-section">
-                    <div class="nav-label">Direct messages</div>
-                    @foreach (var person in _people)
+                <label class="app-topbar-search">
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M13.2 13.2 17 17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+                    <input @bind="_peopleQuery" @bind:event="oninput" placeholder="Search @ProductInfo.Name" />
+                </label>
+                <div class="profile-slot">
+                    <button type="button" class="profile-btn" title="@_displayName" @onclick="() => _menuOpen = !_menuOpen">
+                        <span class="presence-avatar">
+                            <span class="avatar">@GetInitials(_displayName)</span>
+                            <span class="presence online"></span>
+                        </span>
+                    </button>
+                    @if (_menuOpen)
                     {
-                        <a class="channel-link dm-link @(IsDm(person.Email) ? "active" : null)" href="@($"chat?dm={Uri.EscapeDataString(person.Email)}")">
-                            <span class="avatar sm">@person.Initials</span>
-                            <span>@person.Name</span>
-                        </a>
+                        <div class="profile-menu">
+                            <strong>@_displayName</strong>
+                            <span>@_email</span>
+                            <a href="Account/Manage" @onclick="() => _menuOpen = false">Account</a>
+                            <form action="Account/Logout" method="post">
+                                <AntiforgeryToken />
+                                <input type="hidden" name="ReturnUrl" value="" />
+                                <button type="submit">Log out</button>
+                            </form>
+                        </div>
                     }
                 </div>
-            </aside>
+            </header>
 
-            <div class="app-main">
-                <header class="topbar">
-                    <div class="topbar-title">
-                        <strong>@GetTitle()</strong>
-                        <span>@GetSubtitle()</span>
-                    </div>
-                    <div class="topbar-user">
-                        <span class="user-chip">
+            <div class="app-body">
+                <aside class="rail">
+                    <a class="rail-workspace" href="" title="@ProductInfo.Name">
+                        <img src="brand/logo-icon-on-dark.svg" alt="" />
+                    </a>
+                    <nav class="rail-nav">
+                        <NavLink href="" Match="NavLinkMatch.All">
+                            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 8.5 10 3.5l6.5 5V16a1 1 0 0 1-1 1h-4v-4.2H8.5V17h-4a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+                            <span>Home</span>
+                        </NavLink>
+                        <NavLink href="chat">
+                            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5.5h12a1 1 0 0 1 1 1V13a1 1 0 0 1-1 1H8.2L4.5 16.5V6.5a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+                            <span>DMs</span>
+                        </NavLink>
+                        <NavLink href="tasks">
+                            <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="3.5" width="12" height="13" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7 8.2h6M7 11.2h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                            <span>Tasks</span>
+                        </NavLink>
+                        <NavLink href="reviews">
+                            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4.5h8l2 2.2V15.5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7.5 10.2 9.2 11.8 12.8 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                            <span>Review</span>
+                        </NavLink>
+                        <AuthorizeView Roles="@AppRoles.Owner" Context="ownerRail">
+                            <NavLink href="admin">
+                                <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="2.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 3.4v1.6M10 15v1.6M3.4 10h1.6M15 10h1.6M5.2 5.2l1.1 1.1M13.7 13.7l1.1 1.1M14.8 5.2l-1.1 1.1M6.3 13.7l-1.1 1.1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                                <span>Admin</span>
+                            </NavLink>
+                        </AuthorizeView>
+                    </nav>
+                    <div class="rail-me">
+                        <span class="presence-avatar">
                             <span class="avatar">@GetInitials(_displayName)</span>
-                            @_displayName
+                            <span class="presence online"></span>
                         </span>
-                        <a class="ghost-link" href="Account/Manage">Account</a>
-                        <form action="Account/Logout" method="post">
-                            <AntiforgeryToken />
-                            <input type="hidden" name="ReturnUrl" value="" />
-                            <button type="submit" class="link-button">Log out</button>
-                        </form>
                     </div>
-                </header>
-                <main class="content @(IsChatPage() ? "content-chat" : null)">
-                    @Body
-                </main>
+                </aside>
+
+                <aside class="sidebar">
+                    <div class="sidebar-head">
+                        <strong>@ProductInfo.Name</strong>
+                    </div>
+
+                    @if (IsTasksPage())
+                    {
+                        <div class="sidebar-section">
+                            <div class="nav-label">Home</div>
+                            <a class="channel-link @(IsTasksView(null) ? "active" : null)" href="tasks">All tasks</a>
+                            <a class="channel-link @(IsTasksView("mine") ? "active" : null)" href="tasks?view=mine">My tasks</a>
+                            <a class="channel-link @(IsTasksView("overdue") ? "active" : null)" href="tasks?view=overdue">Overdue</a>
+                        </div>
+                        <div class="sidebar-section">
+                            <div class="nav-label">Lists</div>
+                            @foreach (var project in FilteredProjects())
+                            {
+                                <a class="channel-link @(IsProject(project.Id) ? "active" : null)" href="@($"tasks?project={project.Id}")">@project.Name</a>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <input class="sidebar-search" @bind="_peopleQuery" @bind:event="oninput" placeholder="Find a conversation..." />
+                        @if (_starred.Count > 0)
+                        {
+                            <div class="sidebar-section">
+                                <div class="nav-label">Starred</div>
+                                @foreach (var star in _starred)
+                                {
+                                    <a class="channel-link @(star.Active ? "active" : null)" href="@star.Href">
+                                        @if (star.IsChannel)
+                                        {
+                                            <span class="hash">#</span>
+                                            <span>@star.Name</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="presence-avatar">
+                                                <span class="avatar sm">@star.Initials</span>
+                                                <span class="presence @(Presence.IsOnline(star.UserId) ? "online" : "offline")"></span>
+                                            </span>
+                                            <span class="dm-name">@star.Name</span>
+                                        }
+                                    </a>
+                                }
+                            </div>
+                        }
+                        <div class="sidebar-section">
+                            <div class="nav-label">Channels</div>
+                            <a class="channel-link @(IsChannel("general") ? "active" : null)" href="chat?channel=general">
+                                <span class="hash">#</span>
+                                <span>general</span>
+                            </a>
+                        </div>
+                        <div class="sidebar-section">
+                            <div class="nav-label">Direct messages</div>
+                            @foreach (var person in FilteredPeople())
+                            {
+                                <a class="channel-link dm-link @(IsDm(person.Email) ? "active" : null)" href="@($"chat?dm={Uri.EscapeDataString(person.Email)}")">
+                                    <span class="presence-avatar">
+                                        <span class="avatar sm">@person.Initials</span>
+                                        <span class="presence @(Presence.IsOnline(person.Id) ? "online" : "offline")"></span>
+                                    </span>
+                                    <span class="dm-name">@person.Name</span>
+                                </a>
+                            }
+                        </div>
+                    }
+                </aside>
+
+                <div class="app-main">
+                    <main class="content @(IsChatPage() ? "content-chat" : IsTasksPage() ? "content-tasks" : null)">
+                        @Body
+                    </main>
+                </div>
             </div>
         </div>
     </Authorized>
@@ -87,15 +177,45 @@
 </div>
 
 @code {
+    private string _userId = "";
     private string _displayName = "User";
     private string _email = "";
+    private string _peopleQuery = "";
+    private bool _menuOpen;
+    private bool _joined;
     private List<PersonItem> _people = [];
+    private List<ProjectDto> _projects = [];
+    private List<StarItem> _starred = [];
+
+    private IEnumerable<PersonItem> FilteredPeople() =>
+        _people.Where(p => string.IsNullOrWhiteSpace(_peopleQuery)
+            || p.Name.Contains(_peopleQuery, StringComparison.OrdinalIgnoreCase)
+            || p.Email.Contains(_peopleQuery, StringComparison.OrdinalIgnoreCase));
+
+    private IEnumerable<ProjectDto> FilteredProjects() =>
+        _projects.Where(p => string.IsNullOrWhiteSpace(_peopleQuery) || p.Name.Contains(_peopleQuery, StringComparison.OrdinalIgnoreCase));
 
     protected override async Task OnInitializedAsync()
     {
         Navigation.LocationChanged += OnLocationChanged;
+        Presence.Changed += OnPresenceChanged;
+        Broadcaster.StarsChanged += OnStarsChanged;
         await LoadPeopleAsync();
     }
+
+    private void OnPresenceChanged() => InvokeAsync(StateHasChanged);
+
+    private void OnStarsChanged() => InvokeAsync(async () =>
+    {
+        await LoadStarsAsync();
+        StateHasChanged();
+    });
+
+    private Task GoBack() => JS.InvokeVoidAsync("history.back").AsTask();
+
+    private Task GoForward() => JS.InvokeVoidAsync("history.forward").AsTask();
+
+    private void GoHome() => Navigation.NavigateTo("");
 
     private async Task LoadPeopleAsync()
     {
@@ -108,8 +228,14 @@
             return;
         }
 
+        _userId = user.Id;
         _displayName = string.IsNullOrWhiteSpace(user.DisplayName) ? user.Email ?? "User" : user.DisplayName;
         _email = user.Email ?? "";
+        if (!_joined)
+        {
+            Presence.Join(_userId);
+            _joined = true;
+        }
 
         var people = new List<PersonItem>();
         foreach (var member in userManager.Users.OrderBy(u => u.DisplayName).ToList())
@@ -120,18 +246,103 @@
             }
 
             var name = string.IsNullOrWhiteSpace(member.DisplayName) ? member.Email ?? "User" : member.DisplayName;
-            people.Add(new PersonItem(name, member.Email ?? "", GetInitials(name)));
+            people.Add(new PersonItem(member.Id, name, member.Email ?? "", GetInitials(name)));
         }
 
         _people = people;
+
+        var tasks = scope.ServiceProvider.GetRequiredService<ITaskService>();
+        _projects = (await tasks.GetProjectsAsync()).ToList();
+        await LoadStarsAsync();
     }
 
-    private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => InvokeAsync(StateHasChanged);
+    private async Task LoadStarsAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_userId))
+        {
+            return;
+        }
+
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        var chat = scope.ServiceProvider.GetRequiredService<IChatService>();
+        var keys = await chat.GetStarredKeysAsync(_userId);
+        var stars = new List<StarItem>();
+        foreach (var key in keys)
+        {
+            if (key == ChatKeys.General)
+            {
+                stars.Add(new StarItem("general", "chat?channel=general", true, "", "", IsChannel("general")));
+                continue;
+            }
+
+            var person = _people.FirstOrDefault(p => ChatKeys.Direct(_userId, p.Id) == key);
+            if (person is null)
+            {
+                continue;
+            }
+
+            stars.Add(new StarItem(
+                person.Name,
+                $"chat?dm={Uri.EscapeDataString(person.Email)}",
+                false,
+                person.Id,
+                person.Initials,
+                IsDm(person.Email)));
+        }
+
+        _starred = stars;
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => InvokeAsync(async () =>
+    {
+        if (IsTasksPage())
+        {
+            await LoadProjectsAsync();
+        }
+
+        await LoadStarsAsync();
+        StateHasChanged();
+    });
+
+    private async Task LoadProjectsAsync()
+    {
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        var tasks = scope.ServiceProvider.GetRequiredService<ITaskService>();
+        _projects = (await tasks.GetProjectsAsync()).ToList();
+    }
 
     private bool IsChatPage()
     {
         var path = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
         return path.Equals("chat", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private bool IsTasksPage()
+    {
+        var path = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
+        return path.Equals("tasks", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private bool IsTasksView(string? view)
+    {
+        if (!IsTasksPage())
+        {
+            return false;
+        }
+
+        var query = GetQuery();
+        if (view is null)
+        {
+            return !query.ContainsKey("view") && !query.ContainsKey("project");
+        }
+
+        return query.TryGetValue("view", out var value) && string.Equals(value, view, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private bool IsProject(Guid projectId)
+    {
+        var query = GetQuery();
+        return query.TryGetValue("project", out var value) && Guid.TryParse(value, out var id) && id == projectId;
     }
 
     private bool IsChannel(string channel)
@@ -162,27 +373,35 @@
 
     private string GetTitle()
     {
-        if (IsChatPage())
-        {
-            var query = GetQuery();
-            if (query.TryGetValue("dm", out var dm) && !string.IsNullOrWhiteSpace(dm))
-            {
-                var person = _people.FirstOrDefault(p => string.Equals(p.Email, dm, StringComparison.OrdinalIgnoreCase));
-                return person?.Name ?? dm;
-            }
-
-            return "# general";
-        }
-
         var path = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
         if (string.IsNullOrWhiteSpace(path))
         {
             return "Home";
         }
 
+        if (IsTasksPage())
+        {
+            var query = GetQuery();
+            if (query.TryGetValue("project", out var projectValue) && Guid.TryParse(projectValue, out var projectId))
+            {
+                return _projects.FirstOrDefault(p => p.Id == projectId)?.Name ?? "Tasks";
+            }
+
+            if (query.TryGetValue("view", out var view) && string.Equals(view, "mine", StringComparison.OrdinalIgnoreCase))
+            {
+                return "My tasks";
+            }
+
+            if (query.TryGetValue("view", out view) && string.Equals(view, "overdue", StringComparison.OrdinalIgnoreCase))
+            {
+                return "Overdue";
+            }
+
+            return "Tasks";
+        }
+
         return path.Split('/')[0] switch
         {
-            "tasks" => "Tasks",
             "reviews" => "Reviews",
             "admin" => "Admin",
             "Account" => "Account",
@@ -192,12 +411,12 @@
 
     private string GetSubtitle()
     {
-        if (!IsChatPage())
+        if (IsTasksPage())
         {
-            return ProductInfo.Name;
+            return "Board";
         }
 
-        return GetQuery().ContainsKey("dm") ? "Direct message" : "Channel";
+        return ProductInfo.Name;
     }
 
     private static string GetInitials(string name)
@@ -216,7 +435,14 @@
     public void Dispose()
     {
         Navigation.LocationChanged -= OnLocationChanged;
+        Presence.Changed -= OnPresenceChanged;
+        Broadcaster.StarsChanged -= OnStarsChanged;
+        if (_joined)
+        {
+            Presence.Leave(_userId);
+        }
     }
 
-    private sealed record PersonItem(string Name, string Email, string Initials);
+    private sealed record PersonItem(string Id, string Name, string Email, string Initials);
+    private sealed record StarItem(string Name, string Href, bool IsChannel, string UserId, string Initials, bool Active);
 }

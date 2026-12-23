@@ -1,26 +1,515 @@
 @page "/chat"
 @attribute [Authorize]
 @inject IServiceScopeFactory ScopeFactory
+@inject AuthenticationStateProvider AuthState
+@inject ChatBroadcaster Broadcaster
+@inject PresenceTracker Presence
+@inject IJSRuntime JS
+@implements IDisposable
 
 <PageTitle>Chat</PageTitle>
 
-<section class="slack-chat">
-    <div class="slack-messages">
-        <div class="slack-intro">
-            <div class="slack-intro-mark">@(string.IsNullOrWhiteSpace(Dm) ? "#" : "@")</div>
-            <h1>@(string.IsNullOrWhiteSpace(Dm) ? "general" : _dmName)</h1>
-            <p>
-                @(string.IsNullOrWhiteSpace(Dm)
-                    ? "This is the start of the #general channel. Team messages will appear here."
-                    : $"This is the start of your conversation with {_dmName}.")
-            </p>
+<div class="chat-workspace">
+    <section class="slack-chat">
+        <header class="slack-head">
+            <div class="slack-head-main">
+                @if (IsDm)
+                {
+                    <span class="presence-avatar">
+                        <span class="avatar">@Initials(_dmName)</span>
+                        <span class="presence @(_dmOnline ? "online" : "offline")"></span>
+                    </span>
+                }
+                else
+                {
+                    <span class="hash-lg">#</span>
+                }
+                <div>
+                    <strong>@(IsDm ? _dmName : "general")</strong>
+                    @if (IsDm)
+                    {
+                        <span class="presence-label">@(_dmOnline ? "Active" : "Offline")</span>
+                    }
+                </div>
+                <button type="button" class="star-btn @(_starred ? "on" : null)" title="@(_starred ? "Unstar conversation" : "Star conversation")" @onclick="ToggleStarAsync">
+                    <svg viewBox="0 0 20 20"><path d="m10 3.4 1.8 3.7 4.1.6-3 2.9.7 4.1L10 13.2 6.4 14.7l.7-4.1-3-2.9 4.1-.6L10 3.4Z" fill="@(_starred ? "currentColor" : "none")" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+                </button>
+            </div>
+            <div class="slack-head-actions">
+                @if (IsDm && _dmUser is not null)
+                {
+                    <button type="button" class="slack-head-btn" @onclick="() => _showTasks = true">
+                        Tasks · @_personTasks.Count(t => t.Status != WorkTaskStatus.Done)
+                    </button>
+                }
+                <button type="button" class="slack-icon-btn @(_tab == "pins" ? "on" : null)" title="Pinned messages" aria-label="Pinned" @onclick="OpenPinsAsync">
+                    <svg viewBox="0 0 20 20"><path d="M8.2 3.8h3.6l.4 3.3 2.3 1.6v1.5H5.5V8.7l2.3-1.6.4-3.3Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M10 10.2V16" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+                </button>
+                <button type="button" class="slack-icon-btn" title="Huddle" aria-label="Huddle">
+                    <svg viewBox="0 0 20 20"><path d="M4 8.5a3 3 0 0 1 3-3h1.2A2.8 2.8 0 0 1 11 8.2V9a2 2 0 0 1-2 2H8v1.5A2.5 2.5 0 0 1 5.5 15H5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M16 11.5a3 3 0 0 1-3 3h-1.2A2.8 2.8 0 0 1 9 11.8V11a2 2 0 0 1 2-2h1V7.5A2.5 2.5 0 0 1 14.5 5H15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                </button>
+                <button type="button" class="slack-icon-btn" title="Notifications" aria-label="Notifications">
+                    <svg viewBox="0 0 20 20"><path d="M10 3.5a4.5 4.5 0 0 1 4.5 4.5v2.2l1.2 2.3H4.3l1.2-2.3V8A4.5 4.5 0 0 1 10 3.5Z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8.2 15.2a1.8 1.8 0 0 0 3.6 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                </button>
+                <button type="button" class="slack-icon-btn" title="Search in conversation" aria-label="Search">
+                    <svg viewBox="0 0 20 20"><circle cx="9" cy="9" r="4.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m12.5 12.5 3.2 3.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                </button>
+                <button type="button" class="slack-icon-btn" title="More" aria-label="More">
+                    <svg viewBox="0 0 20 20"><circle cx="5" cy="10" r="1.3" fill="currentColor"/><circle cx="10" cy="10" r="1.3" fill="currentColor"/><circle cx="15" cy="10" r="1.3" fill="currentColor"/></svg>
+                </button>
+            </div>
+        </header>
+        <div class="slack-tabs">
+            <button type="button" class="@(_tab == "messages" ? "active" : null)" @onclick='() => _tab = "messages"'>
+                <svg viewBox="0 0 20 20"><path d="M4 5.5h12v8H8l-4 3v-11Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+                Messages
+            </button>
+            <button type="button" class="@(_tab == "files" ? "active" : null)" @onclick="OpenFilesAsync">
+                <svg viewBox="0 0 20 20"><path d="M6 4.5h5l3 3V15.5H6V4.5Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M11 4.5V8h3" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+                Files & links
+            </button>
+            <button type="button" class="@(_tab == "pins" ? "active" : null)" @onclick="OpenPinsAsync">
+                <svg viewBox="0 0 20 20"><path d="M8.2 3.8h3.6l.4 3.3 2.3 1.6v1.5H5.5V8.7l2.3-1.6.4-3.3Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M10 10.2V16" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+                Pins
+            </button>
+            @if (IsDm)
+            {
+                <button type="button" @onclick="() => _showTasks = true">Tasks</button>
+            }
         </div>
+
+        @if (_tab == "pins")
+        {
+            <div class="slack-files">
+                @if (_pinned.Count == 0)
+                {
+                    <div class="files-empty">
+                        <strong>Pinned messages</strong>
+                        <p>Pin a message from the hover menu to keep it here.</p>
+                    </div>
+                }
+                else
+                {
+                    @foreach (var pin in _pinned)
+                    {
+                        <article class="pin-card">
+                            <header>
+                                <strong>@pin.SenderName</strong>
+                                <span>@pin.CreatedAt.ToLocalTime().ToString("MMM d, h:mm tt")</span>
+                            </header>
+                            <p>@PinPreview(pin)</p>
+                            <button type="button" class="link-button" @onclick="() => TogglePinAsync(pin.Id)">Unpin</button>
+                        </article>
+                    }
+                }
+            </div>
+        }
+        else if (_tab == "files")
+        {
+            <div class="slack-files">
+                @if (_files.Count == 0)
+                {
+                    <div class="files-empty">
+                        <strong>Files & links</strong>
+                        <p>Images, videos, audio clips, and documents shared in this conversation show up here.</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="files-grid">
+                        @foreach (var file in _files)
+                        {
+                            <a class="file-card" href="@($"chat/attachments/{file.Id}")" target="_blank">
+                                <span class="file-preview">
+                                    @if (file.Kind == "image")
+                                    {
+                                        <img src="@($"chat/attachments/{file.Id}")" alt="@file.FileName" />
+                                    }
+                                    else
+                                    {
+                                        <span class="file-kind">@file.Kind</span>
+                                    }
+                                </span>
+                                <span class="file-meta">
+                                    <strong>@file.FileName</strong>
+                                    <small>@file.SenderName · @file.CreatedAt.ToLocalTime().ToString("MMM d, h:mm tt") · @FormatSize(file.Size)</small>
+                                </span>
+                            </a>
+                        }
+                    </div>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="slack-messages" @ref="_messagesEl">
+                <div class="slack-intro">
+                    <div class="slack-intro-mark">@(IsDm ? Initials(_dmName) : "#")</div>
+                    <h1>@(IsDm ? _dmName : "# general")</h1>
+                    <p>
+                        @(IsDm
+                            ? $"This is the beginning of your direct message history with {_dmName}."
+                            : "This is the very beginning of the #general channel.")
+                    </p>
+                </div>
+
+                @{
+                    DateTime? lastDay = null;
+                    string? lastSender = null;
+                }
+                @for (var i = 0; i < _messages.Count; i++)
+                {
+                    var message = _messages[i];
+                    var local = message.CreatedAt.ToLocalTime();
+                    var day = local.Date;
+                    var compact = lastDay == day && lastSender == message.SenderId;
+                    if (lastDay != day)
+                    {
+                        <div class="day-divider"><span>@DayLabel(day) <i>▾</i></span></div>
+                        compact = false;
+                    }
+
+                    <article class="chat-message @(compact ? "compact" : null) @(message.IsPinned ? "pinned" : null)">
+                        @if (compact)
+                        {
+                            <span class="hover-time">@local.ToString("h:mm")</span>
+                        }
+                        else
+                        {
+                            <span class="avatar msg-avatar">@Initials(message.SenderName)</span>
+                        }
+                        <div class="chat-message-body">
+                            @if (message.IsPinned)
+                            {
+                                <div class="pin-label">Pinned</div>
+                            }
+                            @if (!compact)
+                            {
+                                <header>
+                                    <strong>@message.SenderName</strong>
+                                    <span>@local.ToString("h:mm tt")</span>
+                                </header>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(message.Body) && message.Body != "Shared a file.")
+                            {
+                                <p>
+                                    @foreach (var part in SplitMentions(message.Body))
+                                    {
+                                        if (part.IsMention)
+                                        {
+                                            <span class="mention">@part.Text</span>
+                                        }
+                                        else
+                                        {
+                                            @RenderFormatted(part.Text)
+                                        }
+                                    }
+                                </p>
+                            }
+                            @if (message.LinkedTaskId is Guid taskId)
+                            {
+                                <a class="chat-task-link" href="@($"tasks?id={taskId}")">@(message.LinkedTaskTitle ?? "Open task")</a>
+                            }
+                            @foreach (var file in message.Attachments)
+                            {
+                                @if (file.Kind == "audio")
+                                {
+                                    <div class="slack-audio">
+                                        <button type="button" class="slack-audio-play" title="Play audio clip" @onclick="() => ToggleClipAsync(file.Id)">
+                                            <svg class="icon-play" viewBox="0 0 20 20"><path d="M7 5.5v9l8-4.5-8-4.5Z" fill="currentColor"/></svg>
+                                            <svg class="icon-pause" viewBox="0 0 20 20"><rect x="6" y="5" width="2.6" height="10" rx="0.8" fill="currentColor"/><rect x="11.4" y="5" width="2.6" height="10" rx="0.8" fill="currentColor"/></svg>
+                                        </button>
+                                        <span class="slack-audio-wave" aria-hidden="true">
+                                            @foreach (var bar in AudioBars(file.Id))
+                                            {
+                                                <i style="height:@(bar)px"></i>
+                                            }
+                                        </span>
+                                        <span class="slack-audio-time">@ClipClock(file.Id)</span>
+                                        <audio id="@($"clip-{file.Id}")" class="clip-audio" preload="metadata" src="@($"chat/attachments/{file.Id}")"></audio>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="chat-file">
+                                        <div class="chat-file-name">@file.FileName</div>
+                                        @if (file.Kind == "image")
+                                        {
+                                            <a href="@($"chat/attachments/{file.Id}")" target="_blank">
+                                                <img src="@($"chat/attachments/{file.Id}")" alt="@file.FileName" />
+                                            </a>
+                                        }
+                                        else if (file.Kind == "video")
+                                        {
+                                            <video controls src="@($"chat/attachments/{file.Id}")"></video>
+                                        }
+                                        else
+                                        {
+                                            <a class="chat-task-link" href="@($"chat/attachments/{file.Id}")">Download</a>
+                                        }
+                                    </div>
+                                }
+                            }
+                            @if (message.Reactions.Count > 0)
+                            {
+                                <div class="reaction-row">
+                                    @foreach (var reaction in message.Reactions)
+                                    {
+                                        <button type="button" class="reaction-chip @(reaction.Mine ? "mine" : null)" @onclick="() => ToggleReactionAsync(message.Id, reaction.Emoji)">
+                                            <span>@reaction.Emoji</span>
+                                            <span>@reaction.Count</span>
+                                        </button>
+                                    }
+                                    <button type="button" class="reaction-add" title="Add reaction" @onclick="() => OpenReactionPicker(message.Id)">☺</button>
+                                </div>
+                            }
+                        </div>
+                        <div class="message-hover">
+                            <button type="button" title="React" @onclick="() => QuickReactAsync(message.Id)">👍</button>
+                            <button type="button" title="Add reaction" @onclick="() => OpenReactionPicker(message.Id)">☺</button>
+                            <button type="button" title="@(message.IsPinned ? "Unpin" : "Pin")" @onclick="() => TogglePinAsync(message.Id)">
+                                <svg viewBox="0 0 20 20"><path d="M8.2 3.8h3.6l.4 3.3 2.3 1.6v1.5H5.5V8.7l2.3-1.6.4-3.3Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M10 10.2V16" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+                            </button>
+                        </div>
+                    </article>
+                    lastDay = day;
+                    lastSender = message.SenderId;
+                }
+            </div>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(_error))
+        {
+            <div class="alert alert-danger chat-error">@_error</div>
+        }
+
+        @if (_tab == "messages")
+        {
+            <div class="slack-composer">
+                <div class="composer-shell">
+                    @if (_showMentions)
+                    {
+                        var mentionIndex = 0;
+                        <div class="mention-menu">
+                            @foreach (var person in MentionMatches())
+                            {
+                                var first = mentionIndex == 0;
+                                mentionIndex++;
+                                <button type="button" class="@(first ? "active" : null)" @onclick="() => InsertMention(person.Name)">
+                                    <span class="avatar sm">@Initials(person.Name)</span>
+                                    <span class="mention-name">@person.Name</span>
+                                    <span class="presence @(Presence.IsOnline(person.Id) ? "online" : "offline")"></span>
+                                    @if (first)
+                                    {
+                                        <span class="mention-enter">Enter</span>
+                                    }
+                                </button>
+                            }
+                        </div>
+                    }
+                    @if (_showFormat)
+                    {
+                        <div class="composer-format">
+                            <button type="button" title="Bold" @onclick='() => WrapDraft("**")'><b>B</b></button>
+                            <button type="button" title="Italic" @onclick='() => WrapDraft("_")'><i>I</i></button>
+                            <button type="button" title="Underline" @onclick='() => WrapDraft("__")'><u>U</u></button>
+                            <button type="button" title="Strikethrough" @onclick='() => WrapDraft("~~")'><s>S</s></button>
+                            <span class="format-sep"></span>
+                            <button type="button" title="Link" @onclick="InsertLink">
+                                <svg viewBox="0 0 20 20"><path d="M8 12.5 12.5 8M7.2 10.2 5.8 11.6a2.4 2.4 0 0 0 3.4 3.4l1.4-1.4M12.8 9.8l1.4-1.4a2.4 2.4 0 0 0-3.4-3.4L9.4 6.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                            </button>
+                            <button type="button" title="Bulleted list" @onclick='() => PrefixDraft("- ")'>
+                                <svg viewBox="0 0 20 20"><circle cx="5" cy="6" r="1.1" fill="currentColor"/><circle cx="5" cy="10" r="1.1" fill="currentColor"/><circle cx="5" cy="14" r="1.1" fill="currentColor"/><path d="M8.5 6h7M8.5 10h7M8.5 14h7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                            </button>
+                            <button type="button" title="Numbered list" @onclick='() => PrefixDraft("1. ")'>
+                                <svg viewBox="0 0 20 20"><path d="M4.2 5.2h1.2V8M4 10.2h1.8L4 13.2h2M8.5 6h7M8.5 10h7M8.5 14h7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+                            </button>
+                            <button type="button" title="Code" @onclick='() => WrapDraft("`")'>&lt;/&gt;</button>
+                            <button type="button" title="Code block" @onclick='() => WrapDraft("```")'>
+                                <svg viewBox="0 0 20 20"><path d="M7 6 4 10l3 4M13 6l3 4-3 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                            </button>
+                        </div>
+                    }
+                    @if (!_recording)
+                    {
+                        <textarea rows="2"
+                                  @bind="_draft"
+                                  @bind:event="oninput"
+                                  @bind:after="UpdateMentionState"
+                                  @onkeydown="OnComposerKey"
+                                  placeholder="@ComposerPlaceholder"></textarea>
+                    }
+                    @if (_pendingMedia.Count > 0 || _pendingClips.Count > 0)
+                    {
+                        <div class="composer-pending">
+                            @foreach (var file in _pendingMedia)
+                            {
+                                <span class="composer-chip">
+                                    @file.Name
+                                    <button type="button" @onclick="() => RemoveMedia(file)">×</button>
+                                </span>
+                            }
+                            @foreach (var clip in _pendingClips)
+                            {
+                                <div class="composer-clip">
+                                    <button type="button" class="slack-audio-play" title="Play audio clip" @onclick="() => TogglePreviewAsync(clip.Id)">
+                                        <svg viewBox="0 0 20 20"><path d="M7 5.5v9l8-4.5-8-4.5Z" fill="currentColor"/></svg>
+                                    </button>
+                                    <span class="slack-audio-wave" aria-hidden="true">
+                                        @foreach (var bar in clip.Bars)
+                                        {
+                                            <i style="height:@(bar)px"></i>
+                                        }
+                                    </span>
+                                    <span class="slack-audio-time">@FormatClock(clip.Seconds)</span>
+                                    <button type="button" class="composer-clip-remove" title="Remove" @onclick="() => RemoveClip(clip)">×</button>
+                                    <audio id="@($"preview-{clip.Id}")" class="clip-audio" preload="metadata" src="@clip.PreviewUrl"></audio>
+                                </div>
+                            }
+                        </div>
+                    }
+                    @if (_recording)
+                    {
+                        <div class="record-overlay">
+                            <div class="record-card">
+                                <span class="record-wave">
+                                    @foreach (var bar in _recordBars)
+                                    {
+                                        <i style="height:@(bar)px"></i>
+                                    }
+                                </span>
+                                <span class="record-time">@FormatClock(_recordSeconds)</span>
+                                <button type="button" class="record-cancel" title="Cancel" @onclick="CancelRecordingAsync">×</button>
+                            </div>
+                            <button type="button" class="record-confirm" title="Done" @onclick="StopRecordingAsync">
+                                <svg viewBox="0 0 20 20"><path d="M4.8 10.2 8.2 13.6 15.2 6.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                            </button>
+                        </div>
+                    }
+                    <div class="composer-foot">
+                        <div class="composer-tools">
+                            <div class="composer-plus">
+                                <button type="button" class="composer-icon plus" title="Attach" @onclick="TogglePlus">
+                                    <svg viewBox="0 0 20 20"><path d="M10 5.2v9.6M5.2 10h9.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+                                </button>
+                                @if (_showPlus)
+                                {
+                                    <div class="plus-menu">
+                                        <label>
+                                            <svg viewBox="0 0 20 20"><path d="M10 13.5V4.8M6.8 8 10 4.8 13.2 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 14.8h11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                                            Upload from your computer
+                                            <InputFile OnChange="OnMediaSelected" multiple />
+                                        </label>
+                                        <button type="button" @onclick="StartRecordingAsync">
+                                            <svg viewBox="0 0 20 20"><rect x="8" y="3.8" width="4" height="7.4" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6 9.6a4 4 0 0 0 8 0M10 13.6V16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                                            Record audio clip
+                                        </button>
+                                        <label>
+                                            <svg viewBox="0 0 20 20"><rect x="3.5" y="6" width="9.5" height="8" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m13 8.4 3.5-1.8v6.8L13 11.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+                                            Upload a video
+                                            <InputFile OnChange="OnMediaSelected" accept="video/*" multiple />
+                                        </label>
+                                        @if (IsDm && _canManage)
+                                        {
+                                            <button type="button" @onclick="OpenCreateForPerson">
+                                                <svg viewBox="0 0 20 20"><path d="M4.5 10.2 8 13.6 15.5 6.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                                Assign task
+                                            </button>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                            <button type="button" class="composer-icon aa @(_showFormat ? "on" : null)" title="Formatting" @onclick="() => _showFormat = !_showFormat">Aa</button>
+                            <button type="button" class="composer-icon" title="Emoji" @onclick="ToggleEmoji">
+                                <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.4" fill="none" stroke="currentColor" stroke-width="1.45"/><circle cx="7.7" cy="8.5" r="0.85" fill="currentColor"/><circle cx="12.3" cy="8.5" r="0.85" fill="currentColor"/><path d="M7.3 12.15c.85 1.15 1.85 1.7 2.7 1.7s1.85-.55 2.7-1.7" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>
+                            </button>
+                            <button type="button" class="composer-icon" title="Mention someone" @onclick="StartMention">
+                                <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="3.15" fill="none" stroke="currentColor" stroke-width="1.45"/><path d="M13.15 10v1.15a1.75 1.75 0 0 0 3.4 0V10A6.55 6.55 0 1 0 14.2 15" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/></svg>
+                            </button>
+                            <label class="composer-icon composer-file" title="Record video clip">
+                                <svg viewBox="0 0 20 20"><rect x="3.2" y="6.1" width="9.2" height="7.8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.45"/><path d="m12.4 8.5 4.2-2.1v7.2l-4.2-2.1" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"/></svg>
+                                <InputFile OnChange="OnMediaSelected" accept="image/*,video/*" multiple />
+                            </label>
+                            <button type="button" class="composer-icon mic @(_recording ? "on" : null)" title="Record audio clip" @onclick="ToggleRecordingAsync">
+                                <svg viewBox="0 0 20 20"><rect x="7.7" y="3.4" width="4.6" height="8.1" rx="2.3" fill="none" stroke="currentColor" stroke-width="1.45"/><path d="M5.6 9.7a4.4 4.4 0 0 0 8.8 0M10 14.1V16.6" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/></svg>
+                            </button>
+                        </div>
+                        <button type="button" class="composer-send @(_canSend ? "ready" : null)" @onclick="SendAsync" disabled="@(!_canSend)" title="Send">
+                            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.6 10.1 16.2 4.4 12.7 16.2 9.6 11.3 3.6 10.1Z" fill="currentColor"/></svg>
+                        </button>
+                    </div>
+                    @if (_showEmoji || _reactMessageId is not null)
+                    {
+                        <div class="emoji-picker">
+                            @foreach (var emoji in Emojis)
+                            {
+                                <button type="button" @onclick="() => UseEmojiAsync(emoji)">@emoji</button>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    </section>
+</div>
+
+@if (_showTasks && IsDm && _dmUser is not null)
+{
+    <div class="task-popup-overlay" @onclick="() => _showTasks = false">
+        <aside class="task-popup" @onclick:stopPropagation="true">
+            <div class="person-panel-head">
+                <span class="avatar">@Initials(_dmName)</span>
+                <div>
+                    <strong>@_dmName</strong>
+                    <span>@_dmUser.Email</span>
+                </div>
+                <button type="button" class="link-button" @onclick="() => _showTasks = false">Close</button>
+            </div>
+            <div class="person-stats">
+                <div><span>Open</span><strong>@_personTasks.Count(t => t.Status != WorkTaskStatus.Done)</strong></div>
+                <div><span>In progress</span><strong>@_personTasks.Count(t => t.Status == WorkTaskStatus.InProgress)</strong></div>
+                <div><span>Overdue</span><strong>@_personTasks.Count(t => t.Overdue)</strong></div>
+            </div>
+            <div class="person-actions">
+                <button type="button" class="btn btn-secondary" @onclick="MentionPerson">Mention</button>
+                @if (_canManage)
+                {
+                    <button type="button" class="cu-create" @onclick="OpenCreateForPerson">Assign task</button>
+                }
+            </div>
+            <h3>Tasks</h3>
+            @if (_personTasks.Count == 0)
+            {
+                <p class="muted">No tasks assigned yet.</p>
+            }
+            else
+            {
+                <div class="person-task-list">
+                    @foreach (var task in _personTasks)
+                    {
+                        <article class="person-task @(task.Overdue ? "overdue" : null)">
+                            <a href="@($"tasks?id={task.Id}")">
+                                <strong>@task.Title</strong>
+                                <span>@TaskService.StatusLabel(task.Status) · @task.Priority</span>
+                            </a>
+                            <button type="button" class="link-button" @onclick="() => MentionTaskAsync(task)">Mention</button>
+                        </article>
+                    }
+                </div>
+            }
+        </aside>
     </div>
-    <div class="slack-composer">
-        <input disabled placeholder="@ComposerPlaceholder" />
-        <button type="button" class="btn btn-primary" disabled>Send</button>
-    </div>
-</section>
+}
+
+<TaskComposer Visible="@_showTaskForm"
+              IsEdit="false"
+              CanManage="@_canManage"
+              Form="@_form"
+              Projects="@_projects"
+              People="@_people"
+              Error="@_error"
+              OnCancel="CloseForm"
+              OnSave="SaveTaskAsync" />
 
 @code {
     [SupplyParameterFromQuery(Name = "channel")]
@@ -29,24 +518,878 @@
     [SupplyParameterFromQuery(Name = "dm")]
     public string? Dm { get; set; }
 
+    private static readonly string[] Emojis = ["👍", "✅", "❤️", "😂", "👀", "🎉", "🔥", "🙏", "😮", "😢", "👏", "💯", "👌", "🙌", "😍", "🤔", "😅", "🤝"];
+
+    private readonly List<ChatMessageDto> _messages = [];
+    private List<PersonDto> _people = [];
+    private List<ProjectDto> _projects = [];
+    private List<TaskCardDto> _personTasks = [];
+    private List<ChatFileDto> _files = [];
+    private List<ChatMessageDto> _pinned = [];
+    private TaskUpsertModel _form = new();
+    private PersonDto? _dmUser;
+    private string _userId = "";
     private string _dmName = "teammate";
+    private string _conversationKey = ChatKeys.General;
+    private string _draft = "";
+    private string _mentionQuery = "";
+    private string _tab = "messages";
+    private string? _error;
+    private bool _canManage;
+    private bool _showMentions;
+    private bool _showTaskForm;
+    private bool _showTasks;
+    private bool _showFormat = true;
+    private bool _showEmoji;
+    private bool _showPlus;
+    private bool _recording;
+    private bool _sending;
+    private bool _scrollPending;
+    private bool _starred;
+    private int _recordSeconds;
+    private int[] _recordBars = Enumerable.Repeat(12, 36).ToArray();
+    private CancellationTokenSource? _recordCts;
+    private Guid? _reactMessageId;
+    private ElementReference _messagesEl;
+
+    private bool _dmOnline => _dmUser is not null && Presence.IsOnline(_dmUser.Id);
+    private readonly List<IBrowserFile> _pendingMedia = [];
+    private readonly List<PendingClip> _pendingClips = [];
+    private readonly Dictionary<Guid, int> _clipSeconds = [];
+    private bool _canSend => !_sending && (!string.IsNullOrWhiteSpace(_draft) || _pendingMedia.Count > 0 || _pendingClips.Count > 0);
+
+    private bool IsDm => !string.IsNullOrWhiteSpace(Dm);
 
     private string ComposerPlaceholder =>
-        string.IsNullOrWhiteSpace(Dm) ? "Message #general" : $"Message {_dmName}";
+        IsDm ? $"Message {_dmName}" : "Message #general";
+
+    protected override async Task OnInitializedAsync()
+    {
+        Broadcaster.MessagePosted += OnMessagePosted;
+        Broadcaster.MessageUpdated += OnMessageUpdated;
+        Presence.Changed += OnPresenceChanged;
+        await LoadIdentityAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_scrollPending)
+        {
+            _scrollPending = false;
+            await JS.InvokeVoidAsync("expertex.scrollEnd", _messagesEl);
+        }
+
+        await LoadClipDurationsAsync();
+    }
+
+    private void OnPresenceChanged() => InvokeAsync(StateHasChanged);
 
     protected override async Task OnParametersSetAsync()
     {
-        if (string.IsNullOrWhiteSpace(Dm))
+        if (string.IsNullOrWhiteSpace(_userId))
         {
-            _dmName = "teammate";
             return;
         }
 
+        await LoadConversationAsync();
+    }
+
+    public void Dispose()
+    {
+        Broadcaster.MessagePosted -= OnMessagePosted;
+        Broadcaster.MessageUpdated -= OnMessageUpdated;
+        Presence.Changed -= OnPresenceChanged;
+        _recordCts?.Cancel();
+        foreach (var clip in _pendingClips)
+        {
+            if (File.Exists(clip.Upload.TempPath))
+            {
+                File.Delete(clip.Upload.TempPath);
+            }
+        }
+    }
+
+    private async Task LoadIdentityAsync()
+    {
+        var state = await AuthState.GetAuthenticationStateAsync();
         await using var scope = ScopeFactory.CreateAsyncScope();
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var user = await userManager.FindByEmailAsync(Dm);
-        _dmName = user is null
-            ? Dm
-            : string.IsNullOrWhiteSpace(user.DisplayName) ? user.Email ?? Dm : user.DisplayName;
+        var user = await userManager.GetUserAsync(state.User);
+        if (user is null)
+        {
+            return;
+        }
+
+        _userId = user.Id;
+        var roles = await userManager.GetRolesAsync(user);
+        _canManage = roles.Contains(AppRoles.Owner) || roles.Contains(AppRoles.TeamLead);
+
+        var tasks = scope.ServiceProvider.GetRequiredService<ITaskService>();
+        _people = (await tasks.GetPeopleAsync()).ToList();
+        _projects = (await tasks.GetProjectsAsync()).ToList();
     }
+
+    private async Task LoadConversationAsync()
+    {
+        _error = null;
+        _personTasks = [];
+        _dmUser = null;
+        _dmName = "teammate";
+        _showTasks = false;
+        _tab = "messages";
+        _files = [];
+        _pinned = [];
+        _starred = false;
+
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        var chat = scope.ServiceProvider.GetRequiredService<IChatService>();
+        var tasks = scope.ServiceProvider.GetRequiredService<ITaskService>();
+
+        if (IsDm)
+        {
+            var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var peer = await userManager.FindByEmailAsync(Dm!);
+            if (peer is null)
+            {
+                _error = "This teammate was not found.";
+                _conversationKey = ChatKeys.General;
+                return;
+            }
+
+            _dmUser = new PersonDto(peer.Id, DisplayName(peer), peer.Email ?? Dm!);
+            _dmName = _dmUser.Name;
+            _conversationKey = ChatKeys.Direct(_userId, peer.Id);
+            _personTasks = (await tasks.GetBoardAsync(new TaskBoardFilter { AssigneeId = peer.Id }, _userId)).ToList();
+        }
+        else
+        {
+            _conversationKey = ChatKeys.General;
+        }
+
+        var loaded = await chat.GetMessagesAsync(_conversationKey, _userId);
+        _messages.Clear();
+        _messages.AddRange(loaded);
+        _starred = await chat.IsStarredAsync(_conversationKey, _userId);
+        _pinned = (await chat.GetPinnedAsync(_conversationKey, _userId)).ToList();
+        _scrollPending = true;
+    }
+
+    private async Task OpenFilesAsync()
+    {
+        _tab = "files";
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        var chat = scope.ServiceProvider.GetRequiredService<IChatService>();
+        _files = (await chat.GetFilesAsync(_conversationKey)).ToList();
+    }
+
+    private async Task OpenPinsAsync()
+    {
+        _tab = "pins";
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        var chat = scope.ServiceProvider.GetRequiredService<IChatService>();
+        _pinned = (await chat.GetPinnedAsync(_conversationKey, _userId)).ToList();
+    }
+
+    private async Task ToggleStarAsync()
+    {
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        var chat = scope.ServiceProvider.GetRequiredService<IChatService>();
+        _starred = await chat.ToggleStarAsync(_conversationKey, _userId);
+    }
+
+    private async Task TogglePinAsync(Guid messageId)
+    {
+        try
+        {
+            await using var scope = ScopeFactory.CreateAsyncScope();
+            var chat = scope.ServiceProvider.GetRequiredService<IChatService>();
+            var updated = await chat.TogglePinAsync(messageId, _userId);
+            var index = _messages.FindIndex(m => m.Id == messageId);
+            if (index >= 0)
+            {
+                _messages[index] = updated;
+            }
+
+            _pinned = (await chat.GetPinnedAsync(_conversationKey, _userId)).ToList();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private Task ToggleClipAsync(Guid fileId) =>
+        JS.InvokeVoidAsync("expertex.toggleClip", $"clip-{fileId}").AsTask();
+
+    private void OnMessagePosted(ChatMessageDto message)
+    {
+        if (!string.Equals(message.ConversationKey, _conversationKey, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _ = InvokeAsync(() =>
+        {
+            if (_messages.All(m => m.Id != message.Id))
+            {
+                _messages.Add(message);
+                _scrollPending = true;
+            }
+
+            StateHasChanged();
+        });
+    }
+
+    private void OnMessageUpdated(ChatMessageDto message)
+    {
+        if (!string.Equals(message.ConversationKey, _conversationKey, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _ = InvokeAsync(async () =>
+        {
+            await using var scope = ScopeFactory.CreateAsyncScope();
+            var chat = scope.ServiceProvider.GetRequiredService<IChatService>();
+            var loaded = await chat.GetMessagesAsync(_conversationKey, _userId);
+            _messages.Clear();
+            _messages.AddRange(loaded);
+            _pinned = (await chat.GetPinnedAsync(_conversationKey, _userId)).ToList();
+            StateHasChanged();
+        });
+    }
+
+    private async Task SendAsync()
+    {
+        _error = null;
+        _sending = true;
+        try
+        {
+            var uploads = await SavePendingMediaAsync();
+            uploads.AddRange(_pendingClips.Select(clip => clip.Upload));
+            try
+            {
+                await using var scope = ScopeFactory.CreateAsyncScope();
+                var chat = scope.ServiceProvider.GetRequiredService<IChatService>();
+                await chat.SendAsync(_conversationKey, _userId, _draft.Trim(), null, uploads);
+            }
+            finally
+            {
+                foreach (var upload in uploads)
+                {
+                    if (File.Exists(upload.TempPath))
+                    {
+                        File.Delete(upload.TempPath);
+                    }
+                }
+            }
+
+            _draft = "";
+            _pendingMedia.Clear();
+            _pendingClips.Clear();
+            _showMentions = false;
+            _showEmoji = false;
+            _showPlus = false;
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _sending = false;
+        }
+    }
+
+    private async Task MentionTaskAsync(TaskCardDto task)
+    {
+        _error = null;
+        try
+        {
+            await using var scope = ScopeFactory.CreateAsyncScope();
+            var chat = scope.ServiceProvider.GetRequiredService<IChatService>();
+            var body = string.IsNullOrWhiteSpace(_draft)
+                ? $"@{_dmName} please check this task."
+                : _draft;
+            await chat.SendAsync(_conversationKey, _userId, body, task.Id);
+            _draft = "";
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private void OnMediaSelected(InputFileChangeEventArgs args)
+    {
+        foreach (var file in args.GetMultipleFiles(8))
+        {
+            if (_pendingMedia.All(existing => existing.Name != file.Name || existing.Size != file.Size))
+            {
+                _pendingMedia.Add(file);
+            }
+        }
+
+        _showPlus = false;
+    }
+
+    private void RemoveMedia(IBrowserFile file) => _pendingMedia.Remove(file);
+
+    private void RemoveClip(PendingClip clip)
+    {
+        _pendingClips.Remove(clip);
+        if (File.Exists(clip.Upload.TempPath))
+        {
+            File.Delete(clip.Upload.TempPath);
+        }
+    }
+
+    private Task TogglePreviewAsync(string clipId) =>
+        JS.InvokeVoidAsync("expertex.toggleClip", $"preview-{clipId}").AsTask();
+
+    private async Task LoadClipDurationsAsync()
+    {
+        var changed = false;
+        foreach (var file in _messages.SelectMany(m => m.Attachments).Where(a => a.Kind == "audio"))
+        {
+            if (_clipSeconds.ContainsKey(file.Id))
+            {
+                continue;
+            }
+
+            try
+            {
+                var seconds = await JS.InvokeAsync<int>("expertex.clipDuration", $"clip-{file.Id}");
+                if (seconds > 0)
+                {
+                    _clipSeconds[file.Id] = seconds;
+                    changed = true;
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        if (changed)
+        {
+            StateHasChanged();
+        }
+    }
+
+    private string ClipClock(Guid id) =>
+        _clipSeconds.TryGetValue(id, out var seconds) ? FormatClock(seconds) : "0:00";
+
+    private async Task<List<ChatMediaUpload>> SavePendingMediaAsync()
+    {
+        var uploads = new List<ChatMediaUpload>();
+        foreach (var file in _pendingMedia)
+        {
+            var temp = Path.Combine(Path.GetTempPath(), $"expertex-up-{Guid.NewGuid():N}{Path.GetExtension(file.Name)}");
+            await using (var input = file.OpenReadStream(50 * 1024 * 1024))
+            await using (var output = File.Create(temp))
+            {
+                await input.CopyToAsync(output);
+            }
+
+            uploads.Add(new ChatMediaUpload(file.Name, file.ContentType, temp));
+        }
+
+        return uploads;
+    }
+
+    private async Task ToggleRecordingAsync()
+    {
+        if (_recording)
+        {
+            await StopRecordingAsync();
+            return;
+        }
+
+        await StartRecordingAsync();
+    }
+
+    private async Task StartRecordingAsync()
+    {
+        _error = null;
+        _showPlus = false;
+        try
+        {
+            await JS.InvokeVoidAsync("expertex.startAudio");
+            _recording = true;
+            _recordSeconds = 0;
+            _recordBars = Enumerable.Repeat(12, 36).ToArray();
+            _recordCts?.Cancel();
+            _recordCts = new CancellationTokenSource();
+            _ = PollRecordingAsync(_recordCts.Token);
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message.Contains("Permission", StringComparison.OrdinalIgnoreCase)
+                ? "Microphone permission is required to record an audio clip."
+                : ex.Message;
+        }
+    }
+
+    private async Task PollRecordingAsync(CancellationToken token)
+    {
+        while (!token.IsCancellationRequested)
+        {
+            try
+            {
+                var state = await JS.InvokeAsync<AudioMeter>("expertex.audioState", token);
+                _recordSeconds = state.Seconds;
+                if (state.Bars is { Length: > 0 })
+                {
+                    _recordBars = state.Bars;
+                }
+
+                await InvokeAsync(StateHasChanged);
+                await Task.Delay(90, token);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+            catch
+            {
+                break;
+            }
+        }
+    }
+
+    private async Task CancelRecordingAsync()
+    {
+        _recordCts?.Cancel();
+        try
+        {
+            await JS.InvokeVoidAsync("expertex.cancelAudio");
+        }
+        catch
+        {
+        }
+
+        _recording = false;
+    }
+
+    private async Task StopRecordingAsync()
+    {
+        _recordCts?.Cancel();
+        try
+        {
+            var seconds = _recordSeconds;
+            var bars = _recordBars.Where((_, i) => i % 2 == 0).Select(bar => Math.Clamp(bar / 2, 4, 18)).ToArray();
+            var base64 = await JS.InvokeAsync<string>("expertex.stopAudio");
+            var bytes = Convert.FromBase64String(base64);
+            var temp = Path.Combine(Path.GetTempPath(), $"expertex-clip-{Guid.NewGuid():N}.webm");
+            await File.WriteAllBytesAsync(temp, bytes);
+            var id = Guid.NewGuid().ToString("N");
+            var previewUrl = await JS.InvokeAsync<string>("expertex.makePreview", id, base64, "audio/webm");
+            _pendingClips.Add(new PendingClip(
+                id,
+                new ChatMediaUpload($"Audio clip {DateTime.Now:HHmmss}.webm", "audio/webm", temp),
+                previewUrl,
+                seconds,
+                bars.Length == 0 ? AudioBars(Guid.NewGuid()) : bars));
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _recording = false;
+        }
+    }
+
+    private async Task OnComposerKey(KeyboardEventArgs args)
+    {
+        if (args.Key == "Enter" && !args.ShiftKey)
+        {
+            if (_showMentions)
+            {
+                var first = MentionMatches().FirstOrDefault();
+                if (first is not null)
+                {
+                    InsertMention(first.Name);
+                    return;
+                }
+            }
+
+            await SendAsync();
+        }
+    }
+
+    private void StartMention()
+    {
+        if (!_draft.EndsWith('@'))
+        {
+            _draft += _draft.Length == 0 || _draft.EndsWith(' ') ? "@" : " @";
+        }
+
+        UpdateMentionState();
+    }
+
+    private void MentionPerson() => InsertMention(_dmName);
+
+    private void UpdateMentionState()
+    {
+        var at = _draft.LastIndexOf('@');
+        if (at < 0 || (at > 0 && !char.IsWhiteSpace(_draft[at - 1])))
+        {
+            _showMentions = false;
+            return;
+        }
+
+        _mentionQuery = _draft[(at + 1)..];
+        _showMentions = !_mentionQuery.Contains(' ') && MentionMatches().Any();
+    }
+
+    private IEnumerable<PersonDto> MentionMatches() =>
+        _people.Where(p =>
+            string.IsNullOrWhiteSpace(_mentionQuery) ||
+            p.Name.Contains(_mentionQuery, StringComparison.OrdinalIgnoreCase));
+
+    private void InsertMention(string name)
+    {
+        var at = _draft.LastIndexOf('@');
+        _draft = at >= 0 ? $"{_draft[..at]}@{name} " : $"{_draft}@{name} ";
+        _showMentions = false;
+    }
+
+    private void TogglePlus()
+    {
+        _showPlus = !_showPlus;
+        _showEmoji = false;
+        _reactMessageId = null;
+    }
+
+    private void ToggleEmoji()
+    {
+        _showEmoji = !_showEmoji;
+        _showPlus = false;
+        _reactMessageId = null;
+    }
+
+    private void OpenReactionPicker(Guid messageId)
+    {
+        _reactMessageId = messageId;
+        _showEmoji = true;
+        _showPlus = false;
+    }
+
+    private void WrapDraft(string marker)
+    {
+        _draft = string.IsNullOrWhiteSpace(_draft) ? $"{marker}{marker}" : $"{marker}{_draft}{marker}";
+    }
+
+    private void PrefixDraft(string prefix)
+    {
+        if (string.IsNullOrWhiteSpace(_draft))
+        {
+            _draft = prefix;
+            return;
+        }
+
+        _draft = string.Join('\n', _draft.Split('\n').Select(line => line.StartsWith(prefix, StringComparison.Ordinal) ? line : prefix + line));
+    }
+
+    private RenderFragment RenderFormatted(string text) => builder =>
+    {
+        var seq = 0;
+        foreach (var piece in SplitFormat(text))
+        {
+            if (piece.Kind == "bold")
+            {
+                builder.OpenElement(seq++, "strong");
+                builder.AddContent(seq++, piece.Text);
+                builder.CloseElement();
+            }
+            else if (piece.Kind == "italic")
+            {
+                builder.OpenElement(seq++, "em");
+                builder.AddContent(seq++, piece.Text);
+                builder.CloseElement();
+            }
+            else if (piece.Kind == "underline")
+            {
+                builder.OpenElement(seq++, "u");
+                builder.AddContent(seq++, piece.Text);
+                builder.CloseElement();
+            }
+            else if (piece.Kind == "strike")
+            {
+                builder.OpenElement(seq++, "s");
+                builder.AddContent(seq++, piece.Text);
+                builder.CloseElement();
+            }
+            else if (piece.Kind == "code")
+            {
+                builder.OpenElement(seq++, "code");
+                builder.AddAttribute(seq++, "class", "chat-code");
+                builder.AddContent(seq++, piece.Text);
+                builder.CloseElement();
+            }
+            else
+            {
+                builder.AddContent(seq++, piece.Text);
+            }
+        }
+    };
+
+    private static IEnumerable<FormatPart> SplitFormat(string text)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            yield break;
+        }
+
+        var markers = new (string Token, string Kind)[]
+        {
+            ("```", "code"),
+            ("**", "bold"),
+            ("__", "underline"),
+            ("~~", "strike"),
+            ("`", "code"),
+            ("_", "italic")
+        };
+
+        var index = 0;
+        while (index < text.Length)
+        {
+            var next = -1;
+            var chosenToken = "";
+            var chosenKind = "text";
+            foreach (var marker in markers)
+            {
+                var found = text.IndexOf(marker.Token, index, StringComparison.Ordinal);
+                if (found >= 0 && (next < 0 || found < next || (found == next && marker.Token.Length > chosenToken.Length)))
+                {
+                    next = found;
+                    chosenToken = marker.Token;
+                    chosenKind = marker.Kind;
+                }
+            }
+
+            if (next < 0)
+            {
+                yield return new FormatPart(text[index..], "text");
+                yield break;
+            }
+
+            if (next > index)
+            {
+                yield return new FormatPart(text[index..next], "text");
+            }
+
+            var close = text.IndexOf(chosenToken, next + chosenToken.Length, StringComparison.Ordinal);
+            if (close < 0)
+            {
+                yield return new FormatPart(text[next..], "text");
+                yield break;
+            }
+
+            yield return new FormatPart(text[(next + chosenToken.Length)..close], chosenKind);
+            index = close + chosenToken.Length;
+        }
+    }
+
+    private static string PinPreview(ChatMessageDto pin)
+    {
+        if (!string.IsNullOrWhiteSpace(pin.Body) && pin.Body != "Shared a file.")
+        {
+            return pin.Body;
+        }
+
+        if (pin.Attachments.Any(a => a.Kind == "audio"))
+        {
+            return "Audio clip";
+        }
+
+        return pin.Attachments.Count > 0 ? pin.Attachments[0].FileName : "Pinned message";
+    }
+
+    private static string FormatClock(int seconds) => $"{seconds / 60}:{seconds % 60:00}";
+
+    private static int[] AudioBars(Guid id)
+    {
+        var seed = id.GetHashCode();
+        var bars = new int[42];
+        var prev = 12;
+        for (var i = 0; i < bars.Length; i++)
+        {
+            seed = unchecked(seed * 1103515245 + 12345);
+            var next = 6 + Math.Abs(seed % 26);
+            prev = (prev + next * 2) / 3;
+            bars[i] = Math.Clamp(prev, 6, 30);
+        }
+
+        return bars;
+    }
+
+    private static string FormatSize(long size)
+    {
+        if (size < 1024) return $"{size} B";
+        if (size < 1024 * 1024) return $"{size / 1024.0:0.#} KB";
+        return $"{size / (1024.0 * 1024.0):0.#} MB";
+    }
+
+    private void InsertLink()
+    {
+        _draft = string.IsNullOrWhiteSpace(_draft) ? "https://" : $"{_draft} https://";
+    }
+
+    private async Task UseEmojiAsync(string emoji)
+    {
+        if (_reactMessageId is Guid messageId)
+        {
+            await ToggleReactionAsync(messageId, emoji);
+            _reactMessageId = null;
+            _showEmoji = false;
+            return;
+        }
+
+        _draft += emoji;
+        _showEmoji = false;
+    }
+
+    private Task QuickReactAsync(Guid messageId) => ToggleReactionAsync(messageId, "👍");
+
+    private async Task ToggleReactionAsync(Guid messageId, string emoji)
+    {
+        try
+        {
+            await using var scope = ScopeFactory.CreateAsyncScope();
+            var chat = scope.ServiceProvider.GetRequiredService<IChatService>();
+            var updated = await chat.ToggleReactionAsync(messageId, _userId, emoji);
+            var index = _messages.FindIndex(m => m.Id == messageId);
+            if (index >= 0)
+            {
+                _messages[index] = updated;
+            }
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private void OpenCreateForPerson()
+    {
+        if (_dmUser is null)
+        {
+            return;
+        }
+
+        _form = new TaskUpsertModel
+        {
+            ProjectId = _projects.FirstOrDefault()?.Id ?? Guid.Empty,
+            AssigneeId = _dmUser.Id
+        };
+        _showTasks = false;
+        _showPlus = false;
+        _showTaskForm = true;
+    }
+
+    private void CloseForm() => _showTaskForm = false;
+
+    private async Task SaveTaskAsync()
+    {
+        _error = null;
+        try
+        {
+            await using var scope = ScopeFactory.CreateAsyncScope();
+            var tasks = scope.ServiceProvider.GetRequiredService<ITaskService>();
+            var created = await tasks.CreateTaskAsync(_form, _userId, _canManage);
+            CloseForm();
+            await LoadConversationAsync();
+
+            var chat = scope.ServiceProvider.GetRequiredService<IChatService>();
+            await chat.SendAsync(_conversationKey, _userId, $"@{_dmName} I assigned you a new task.", created);
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private IEnumerable<BodyPart> SplitMentions(string body)
+    {
+        if (string.IsNullOrEmpty(body))
+        {
+            yield break;
+        }
+
+        var names = _people.Select(p => p.Name).Where(n => !string.IsNullOrWhiteSpace(n)).OrderByDescending(n => n.Length).ToList();
+        var index = 0;
+        while (index < body.Length)
+        {
+            var next = -1;
+            string? match = null;
+            foreach (var name in names)
+            {
+                var token = "@" + name;
+                var found = body.IndexOf(token, index, StringComparison.OrdinalIgnoreCase);
+                if (found >= 0 && (next < 0 || found < next))
+                {
+                    next = found;
+                    match = token;
+                }
+            }
+
+            if (next < 0 || match is null)
+            {
+                yield return new BodyPart(body[index..], false);
+                yield break;
+            }
+
+            if (next > index)
+            {
+                yield return new BodyPart(body[index..next], false);
+            }
+
+            yield return new BodyPart(body.Substring(next, match.Length), true);
+            index = next + match.Length;
+        }
+    }
+
+    private static string DayLabel(DateTime day)
+    {
+        var today = DateTime.Today;
+        if (day == today) return "Today";
+        if (day == today.AddDays(-1)) return "Yesterday";
+        return day.ToString("dddd, MMMM d");
+    }
+
+    private static string DisplayName(ApplicationUser user) =>
+        string.IsNullOrWhiteSpace(user.DisplayName) ? user.Email ?? "User" : user.DisplayName;
+
+    private static string Initials(string name)
+    {
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0)
+        {
+            return "U";
+        }
+
+        return parts.Length == 1
+            ? parts[0][..1].ToUpperInvariant()
+            : $"{parts[0][0]}{parts[^1][0]}".ToUpperInvariant();
+    }
+
+    private sealed record BodyPart(string Text, bool IsMention);
+    private sealed record FormatPart(string Text, string Kind);
+
+    private sealed class AudioMeter
+    {
+        public int Seconds { get; set; }
+        public int[] Bars { get; set; } = [];
+    }
+
+    private sealed record PendingClip(
+        string Id,
+        ChatMediaUpload Upload,
+        string PreviewUrl,
+        int Seconds,
+        int[] Bars);
 }
