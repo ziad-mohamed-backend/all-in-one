@@ -1,0 +1,222 @@
+﻿@inherits LayoutComponentBase
+@inject NavigationManager Navigation
+@inject IServiceScopeFactory ScopeFactory
+@inject AuthenticationStateProvider AuthState
+@implements IDisposable
+
+<AuthorizeView>
+    <Authorized>
+        <div class="app-shell">
+            <aside class="rail">
+                <a class="rail-brand" href="" title="@ProductInfo.Name">
+                    <img src="brand/logo-icon-on-dark.svg" alt="@ProductInfo.Name" />
+                </a>
+                <nav class="rail-nav">
+                    <NavLink href="" Match="NavLinkMatch.All" title="Home">Home</NavLink>
+                    <NavLink href="chat" title="Chat">Chat</NavLink>
+                    <NavLink href="tasks" title="Tasks">Tasks</NavLink>
+                    <NavLink href="reviews" title="Reviews">Reviews</NavLink>
+                    <AuthorizeView Roles="@AppRoles.Owner" Context="ownerAuth">
+                        <NavLink href="admin" title="Admin">Admin</NavLink>
+                    </AuthorizeView>
+                </nav>
+            </aside>
+
+            <aside class="sidebar">
+                <div class="sidebar-brand">
+                    <span class="brand-mark">
+                        <img src="brand/logo-icon-on-dark.svg" alt="" />
+                    </span>
+                    <div>
+                        <strong>@ProductInfo.Name</strong>
+                        <small>@ProductInfo.Tagline</small>
+                    </div>
+                </div>
+
+                <div class="sidebar-section">
+                    <div class="nav-label">Channels</div>
+                    <a class="channel-link @(IsChannel("general") ? "active" : null)" href="chat?channel=general"># general</a>
+                </div>
+
+                <div class="sidebar-section">
+                    <div class="nav-label">Direct messages</div>
+                    @foreach (var person in _people)
+                    {
+                        <a class="channel-link dm-link @(IsDm(person.Email) ? "active" : null)" href="@($"chat?dm={Uri.EscapeDataString(person.Email)}")">
+                            <span class="avatar sm">@person.Initials</span>
+                            <span>@person.Name</span>
+                        </a>
+                    }
+                </div>
+            </aside>
+
+            <div class="app-main">
+                <header class="topbar">
+                    <div class="topbar-title">
+                        <strong>@GetTitle()</strong>
+                        <span>@GetSubtitle()</span>
+                    </div>
+                    <div class="topbar-user">
+                        <span class="user-chip">
+                            <span class="avatar">@GetInitials(_displayName)</span>
+                            @_displayName
+                        </span>
+                        <a class="ghost-link" href="Account/Manage">Account</a>
+                        <form action="Account/Logout" method="post">
+                            <AntiforgeryToken />
+                            <input type="hidden" name="ReturnUrl" value="" />
+                            <button type="submit" class="link-button">Log out</button>
+                        </form>
+                    </div>
+                </header>
+                <main class="content @(IsChatPage() ? "content-chat" : null)">
+                    @Body
+                </main>
+            </div>
+        </div>
+    </Authorized>
+    <NotAuthorized>
+        @Body
+    </NotAuthorized>
+</AuthorizeView>
+
+<div id="blazor-error-ui" data-nosnippet>
+    An unhandled error has occurred.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">x</span>
+</div>
+
+@code {
+    private string _displayName = "User";
+    private string _email = "";
+    private List<PersonItem> _people = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        Navigation.LocationChanged += OnLocationChanged;
+        await LoadPeopleAsync();
+    }
+
+    private async Task LoadPeopleAsync()
+    {
+        var state = await AuthState.GetAuthenticationStateAsync();
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = await userManager.GetUserAsync(state.User);
+        if (user is null)
+        {
+            return;
+        }
+
+        _displayName = string.IsNullOrWhiteSpace(user.DisplayName) ? user.Email ?? "User" : user.DisplayName;
+        _email = user.Email ?? "";
+
+        var people = new List<PersonItem>();
+        foreach (var member in userManager.Users.OrderBy(u => u.DisplayName).ToList())
+        {
+            if (string.Equals(member.Email, _email, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var name = string.IsNullOrWhiteSpace(member.DisplayName) ? member.Email ?? "User" : member.DisplayName;
+            people.Add(new PersonItem(name, member.Email ?? "", GetInitials(name)));
+        }
+
+        _people = people;
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => InvokeAsync(StateHasChanged);
+
+    private bool IsChatPage()
+    {
+        var path = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
+        return path.Equals("chat", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private bool IsChannel(string channel)
+    {
+        if (!IsChatPage())
+        {
+            return false;
+        }
+
+        var query = GetQuery();
+        return !query.ContainsKey("dm") &&
+               (!query.TryGetValue("channel", out var value) || string.Equals(value, channel, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private bool IsDm(string email)
+    {
+        var query = GetQuery();
+        return query.TryGetValue("dm", out var value) &&
+               string.Equals(value, email, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private Dictionary<string, string> GetQuery()
+    {
+        var uri = Navigation.ToAbsoluteUri(Navigation.Uri);
+        return QueryHelpers.ParseQuery(uri.Query)
+            .ToDictionary(k => k.Key, v => v.Value.ToString(), StringComparer.OrdinalIgnoreCase);
+    }
+
+    private string GetTitle()
+    {
+        if (IsChatPage())
+        {
+            var query = GetQuery();
+            if (query.TryGetValue("dm", out var dm) && !string.IsNullOrWhiteSpace(dm))
+            {
+                var person = _people.FirstOrDefault(p => string.Equals(p.Email, dm, StringComparison.OrdinalIgnoreCase));
+                return person?.Name ?? dm;
+            }
+
+            return "# general";
+        }
+
+        var path = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return "Home";
+        }
+
+        return path.Split('/')[0] switch
+        {
+            "tasks" => "Tasks",
+            "reviews" => "Reviews",
+            "admin" => "Admin",
+            "Account" => "Account",
+            _ => ProductInfo.Name
+        };
+    }
+
+    private string GetSubtitle()
+    {
+        if (!IsChatPage())
+        {
+            return ProductInfo.Name;
+        }
+
+        return GetQuery().ContainsKey("dm") ? "Direct message" : "Channel";
+    }
+
+    private static string GetInitials(string name)
+    {
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0)
+        {
+            return "U";
+        }
+
+        return parts.Length == 1
+            ? parts[0][..1].ToUpperInvariant()
+            : $"{parts[0][0]}{parts[^1][0]}".ToUpperInvariant();
+    }
+
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= OnLocationChanged;
+    }
+
+    private sealed record PersonItem(string Name, string Email, string Initials);
+}

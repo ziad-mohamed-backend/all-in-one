@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AllInOne.Application/AllInOne.Application.csproj" />
+    <Project Path="src/AllInOne.Desktop/AllInOne.Desktop.csproj" />
+    <Project Path="src/AllInOne.Domain/AllInOne.Domain.csproj" />
+    <Project Path="src/AllInOne.Infrastructure/AllInOne.Infrastructure.csproj" />
+    <Project Path="src/AllInOne.Web/AllInOne.Web.csproj" />
+  </Folder>
+</Solution>

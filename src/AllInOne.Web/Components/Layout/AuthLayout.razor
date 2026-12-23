@@ -1,0 +1,38 @@
+@inherits LayoutComponentBase
+
+<div class="auth-shell">
+    <section class="auth-hero">
+        <div class="auth-brand">
+            <span class="brand-mark">
+                <img src="brand/logo-icon-on-dark.svg" alt="" />
+            </span>
+            <div>
+                <strong>@ProductInfo.Name</strong>
+                <p>@ProductInfo.Tagline</p>
+            </div>
+        </div>
+        <div>
+            <h2>Work, talk, and review in one place.</h2>
+            <p>Expertex is the internal workspace for the team. Sign in with the account created by the Owner.</p>
+        </div>
+        <div class="auth-points">
+            <span>Tasks and assignment</span>
+            <span>Team chat</span>
+            <span>Code review</span>
+        </div>
+    </section>
+    <section class="auth-panel">
+        <div class="auth-card">
+            <div class="auth-brand">
+                <span class="brand-mark">
+                    <img src="brand/logo-icon.svg" alt="" />
+                </span>
+                <div>
+                    <strong style="color:var(--text)">@ProductInfo.Name</strong>
+                    <p>@ProductInfo.Tagline</p>
+                </div>
+            </div>
+            @Body
+        </div>
+    </section>
+</div>

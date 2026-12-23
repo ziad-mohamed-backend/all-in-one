@@ -1,0 +1,16 @@
+﻿@page "/Account/Register"
+@layout AuthLayout
+@inject NavigationManager Navigation
+
+<PageTitle>Register</PageTitle>
+
+<h1>Registration is closed</h1>
+<p class="muted">Ask the Owner to create your account from Admin.</p>
+<p><a href="Account/Login">Back to log in</a></p>
+
+@code {
+    protected override void OnInitialized()
+    {
+        // Keep the route, but do not allow self-registration.
+    }
+}

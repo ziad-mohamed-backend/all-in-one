@@ -1,0 +1,11 @@
+bin/
+obj/
+.vs/
+*.user
+*.suo
+publish/
+artifacts/
+appsettings.*.local.json
+.env
+.env.*
+*.WebView2/

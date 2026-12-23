@@ -1,0 +1,162 @@
+@page "/admin"
+@attribute [Authorize(Roles = AppRoles.Owner)]
+@inject UserManager<ApplicationUser> UserManager
+
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Identity
+
+<PageTitle>Admin</PageTitle>
+
+<section class="page-hero">
+    <span class="page-kicker">Admin</span>
+    <h1>Team accounts</h1>
+    <p>Create accounts for the team. Public registration is closed.</p>
+</section>
+
+@if (!string.IsNullOrWhiteSpace(_message))
+{
+    <div class="alert alert-success">@_message</div>
+}
+@if (!string.IsNullOrWhiteSpace(_error))
+{
+    <div class="alert alert-danger">@_error</div>
+}
+
+<div class="admin-grid">
+    <section class="panel">
+        <h2>New user</h2>
+        <EditForm Model="_form" OnValidSubmit="CreateUserAsync">
+            <DataAnnotationsValidator />
+            <ValidationSummary class="status-error" />
+            <label>
+                Display name
+                <InputText @bind-Value="_form.DisplayName" />
+            </label>
+            <label>
+                Email
+                <InputText @bind-Value="_form.Email" />
+            </label>
+            <label>
+                Password
+                <InputText type="password" @bind-Value="_form.Password" />
+            </label>
+            <label>
+                Role
+                <InputSelect @bind-Value="_form.Role">
+                    @foreach (var role in AppRoles.All)
+                    {
+                        <option value="@role">@role</option>
+                    }
+                </InputSelect>
+            </label>
+            <button type="submit" class="btn btn-primary">Create user</button>
+        </EditForm>
+    </section>
+
+    <section class="panel">
+        <h2>Team</h2>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Role</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var user in _users)
+                {
+                    <tr>
+                        <td>@user.DisplayName</td>
+                        <td>@user.Email</td>
+                        <td><span class="pill pill-role">@user.Role</span></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </section>
+</div>
+
+@code {
+    private readonly CreateUserForm _form = new();
+    private List<UserRow> _users = [];
+    private string? _message;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadUsersAsync();
+    }
+
+    private async Task LoadUsersAsync()
+    {
+        var rows = new List<UserRow>();
+        foreach (var user in UserManager.Users.OrderBy(u => u.DisplayName).ToList())
+        {
+            var roles = await UserManager.GetRolesAsync(user);
+            rows.Add(new UserRow(user.DisplayName, user.Email ?? "", roles.FirstOrDefault() ?? "-"));
+        }
+
+        _users = rows;
+    }
+
+    private async Task CreateUserAsync()
+    {
+        _message = null;
+        _error = null;
+
+        if (string.IsNullOrWhiteSpace(_form.DisplayName) || string.IsNullOrWhiteSpace(_form.Email))
+        {
+            _error = "Display name and email are required.";
+            return;
+        }
+
+        if (!AppRoles.All.Contains(_form.Role))
+        {
+            _error = "Choose a valid role.";
+            return;
+        }
+
+        var user = new ApplicationUser
+        {
+            UserName = _form.Email.Trim(),
+            Email = _form.Email.Trim(),
+            EmailConfirmed = true,
+            DisplayName = _form.DisplayName.Trim()
+        };
+
+        var result = await UserManager.CreateAsync(user, _form.Password);
+        if (!result.Succeeded)
+        {
+            _error = string.Join(" ", result.Errors.Select(e => e.Description));
+            return;
+        }
+
+        await UserManager.AddToRoleAsync(user, _form.Role);
+        _message = $"Created {_form.Email}.";
+        _form.DisplayName = "";
+        _form.Email = "";
+        _form.Password = "";
+        _form.Role = AppRoles.Developer;
+        await LoadUsersAsync();
+    }
+
+    private sealed class CreateUserForm
+    {
+        [Required]
+        public string DisplayName { get; set; } = "";
+
+        [Required]
+        [EmailAddress]
+        public string Email { get; set; } = "";
+
+        [Required]
+        [MinLength(8)]
+        public string Password { get; set; } = "";
+
+        [Required]
+        public string Role { get; set; } = AppRoles.Developer;
+    }
+
+    private sealed record UserRow(string DisplayName, string Email, string Role);
+}

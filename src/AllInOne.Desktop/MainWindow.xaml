@@ -1,0 +1,29 @@
+﻿<Window x:Class="AllInOne.Desktop.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+        Title="Expertex"
+        Height="800"
+        Width="1280"
+        WindowState="Maximized"
+        Background="#0B1216">
+    <Grid>
+        <wv2:WebView2 x:Name="Browser" />
+        <Border x:Name="StatusPanel" Background="#0B1216" Padding="40">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="520">
+                <TextBlock Text="Expertex" FontSize="28" FontWeight="SemiBold" Foreground="White" HorizontalAlignment="Center" />
+                <TextBlock x:Name="StatusText"
+                           Margin="0,16,0,20"
+                           Text="Connecting to the office server..."
+                           TextWrapping="Wrap"
+                           TextAlignment="Center"
+                           Foreground="#D7DCE5"
+                           FontSize="16" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                    <Button x:Name="RetryButton" Content="Retry" Width="110" Height="36" Margin="0,0,8,0" Click="Retry_Click" Visibility="Collapsed" />
+                    <Button x:Name="ChangeServerButton" Content="Change server" Width="130" Height="36" Click="ChangeServer_Click" Visibility="Collapsed" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

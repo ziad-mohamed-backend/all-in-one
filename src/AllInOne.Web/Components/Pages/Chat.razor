@@ -1,0 +1,52 @@
+@page "/chat"
+@attribute [Authorize]
+@inject IServiceScopeFactory ScopeFactory
+
+<PageTitle>Chat</PageTitle>
+
+<section class="slack-chat">
+    <div class="slack-messages">
+        <div class="slack-intro">
+            <div class="slack-intro-mark">@(string.IsNullOrWhiteSpace(Dm) ? "#" : "@")</div>
+            <h1>@(string.IsNullOrWhiteSpace(Dm) ? "general" : _dmName)</h1>
+            <p>
+                @(string.IsNullOrWhiteSpace(Dm)
+                    ? "This is the start of the #general channel. Team messages will appear here."
+                    : $"This is the start of your conversation with {_dmName}.")
+            </p>
+        </div>
+    </div>
+    <div class="slack-composer">
+        <input disabled placeholder="@ComposerPlaceholder" />
+        <button type="button" class="btn btn-primary" disabled>Send</button>
+    </div>
+</section>
+
+@code {
+    [SupplyParameterFromQuery(Name = "channel")]
+    public string? Channel { get; set; }
+
+    [SupplyParameterFromQuery(Name = "dm")]
+    public string? Dm { get; set; }
+
+    private string _dmName = "teammate";
+
+    private string ComposerPlaceholder =>
+        string.IsNullOrWhiteSpace(Dm) ? "Message #general" : $"Message {_dmName}";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (string.IsNullOrWhiteSpace(Dm))
+        {
+            _dmName = "teammate";
+            return;
+        }
+
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = await userManager.FindByEmailAsync(Dm);
+        _dmName = user is null
+            ? Dm
+            : string.IsNullOrWhiteSpace(user.DisplayName) ? user.Email ?? Dm : user.DisplayName;
+    }
+}

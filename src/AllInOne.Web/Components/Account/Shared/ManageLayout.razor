@@ -1,0 +1,17 @@
+﻿@inherits LayoutComponentBase
+@layout AllInOne.Web.Components.Layout.MainLayout
+
+<section class="page-hero">
+    <span class="page-kicker">Account</span>
+    <h1>Your profile</h1>
+    <p>Change your password and account details.</p>
+</section>
+
+<div class="admin-grid">
+    <div class="panel">
+        <ManageNavMenu />
+    </div>
+    <div class="panel">
+        @Body
+    </div>
+</div>
