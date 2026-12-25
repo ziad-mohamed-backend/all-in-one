@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Expertex (AllInOne) — توثيق المعمارية والـ Components</title>
+<style>
+  :root {
+    --aub: #3f0e40;
+    --aub-2: #522653;
+    --aub-dark: #350d36;
+    --blue: #1d9bd1;
+    --blue-dark: #1264a3;
+    --green: #007a5a;
+    --orange: #e8912d;
+    --red: #e01e5a;
+    --text: #1d1c1d;
+    --muted: #616061;
+    --line: #e6e3e6;
+    --bg: #f7f6f7;
+    --card: #ffffff;
+    --code-bg: #f3eef3;
+    --shadow: 0 1px 2px rgba(29,28,29,.06), 0 4px 14px rgba(63,14,64,.06);
+    --radius: 12px;
+    --sidebar: 280px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 20px; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", Tahoma, "Noto Sans Arabic", "Geeza Pro", Arial, sans-serif;
+    color: var(--text);
+    background: var(--bg);
+    line-height: 1.8;
+    font-size: 16px;
+  }
+  code, .ltr, kbd {
+    direction: ltr;
+    unicode-bidi: isolate;
+    font-family: Consolas, "Cascadia Mono", "Courier New", monospace;
+  }
+  code {
+    background: var(--code-bg);
+    color: var(--aub);
+    padding: 1px 6px;
+    border-radius: 6px;
+    font-size: .88em;
+    white-space: nowrap;
+  }
+  pre {
+    direction: ltr;
+    text-align: left;
+    background: #241026;
+    color: #f4e9f4;
+    padding: 14px 18px;
+    border-radius: 10px;
+    overflow-x: auto;
+    font-family: Consolas, "Cascadia Mono", "Courier New", monospace;
+    font-size: 14px;
+    line-height: 1.6;
+    margin: 12px 0;
+  }
+  pre code { background: none; color: inherit; padding: 0; white-space: pre; }
+  a { color: var(--blue-dark); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  /* Sidebar */
+  .sidebar {
+    position: fixed;
+    top: 0; right: 0; bottom: 0;
+    width: var(--sidebar);
+    background: linear-gradient(180deg, var(--aub) 0%, var(--aub-dark) 100%);
+    color: #fff;
+    padding: 22px 16px;
+    overflow-y: auto;
+    z-index: 20;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 18px; border-bottom: 1px solid rgba(255,255,255,.12); margin-bottom: 14px; }
+  .brand-logo {
+    width: 40px; height: 40px; border-radius: 10px;
+    background: #fff; color: var(--aub);
+    display: grid; place-items: center; font-weight: 800; font-size: 18px;
+  }
+  .brand strong { display: block; font-size: 18px; }
+  .brand small { color: rgba(255,255,255,.7); font-size: 12px; }
+  .nav-title { font-size: 12px; color: rgba(255,255,255,.6); padding: 0 10px 6px; letter-spacing: .3px; }
+  .sidebar nav a {
+    display: flex; align-items: center; gap: 10px;
+    color: rgba(255,255,255,.86);
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 14.5px;
+    margin-bottom: 2px;
+  }
+  .sidebar nav a:hover { background: rgba(255,255,255,.1); text-decoration: none; }
+  .sidebar nav a.active { background: var(--blue); color: #fff; font-weight: 600; }
+  .sidebar nav a .num {
+    width: 22px; height: 22px; border-radius: 6px;
+    background: rgba(255,255,255,.14);
+    display: grid; place-items: center; font-size: 12px; flex: none;
+  }
+  .sidebar .foot { margin-top: 18px; padding: 12px 10px 0; border-top: 1px solid rgba(255,255,255,.12); font-size: 12px; color: rgba(255,255,255,.6); }
+  .menu-btn { display: none; }
+
+  /* Layout */
+  main { margin-right: var(--sidebar); padding: 28px 36px 60px; max-width: 1280px; }
+  .hero {
+    background: linear-gradient(135deg, var(--aub) 0%, var(--aub-2) 60%, #6b3a6c 100%);
+    color: #fff;
+    border-radius: 18px;
+    padding: 34px 36px;
+    box-shadow: var(--shadow);
+    margin-bottom: 26px;
+  }
+  .hero h1 { margin: 0 0 8px; font-size: 30px; line-height: 1.4; }
+  .hero p { margin: 0; color: rgba(255,255,255,.88); max-width: 820px; }
+  .hero .tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+  .hero .tags span { background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.18); padding: 3px 12px; border-radius: 999px; font-size: 13px; }
+
+  section.block {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 26px 28px;
+    margin-bottom: 22px;
+    box-shadow: var(--shadow);
+  }
+  section.block > h2 {
+    margin: 0 0 6px;
+    font-size: 23px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  section.block > h2 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--blue); flex: none; }
+  .lead { color: var(--muted); margin-top: 0; }
+  h3 { font-size: 18px; margin: 22px 0 8px; color: var(--aub); }
+  h4 { font-size: 16px; margin: 14px 0 6px; }
+
+  .grid { display: grid; gap: 14px; }
+  .grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .card { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; background: #fff; }
+  .card h4 { margin-top: 0; }
+  .card p { margin: 4px 0; }
+  .card ul { margin: 6px 0 0; padding-inline-start: 20px; }
+
+  table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 14.5px; }
+  th, td { border-bottom: 1px solid var(--line); padding: 9px 10px; text-align: right; vertical-align: top; }
+  th { background: #faf7fa; color: var(--aub); font-weight: 700; white-space: nowrap; }
+  tr:hover td { background: #fcfafc; }
+  .table-wrap { overflow-x: auto; }
+
+  .pill { display: inline-block; padding: 1px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+  .pill.done { background: #e3f4ee; color: var(--green); }
+  .pill.latest { background: #e6f4fb; color: var(--blue-dark); }
+  .pill.soon { background: #fdf1e1; color: #a8641a; }
+  .pill.role { background: #f3eef3; color: var(--aub); }
+
+  .note { border-right: 4px solid var(--orange); background: #fff8ef; padding: 10px 14px; border-radius: 8px; margin: 12px 0; }
+  .note.info { border-color: var(--blue); background: #f0f9fd; }
+  .note.ok { border-color: var(--green); background: #f0faf6; }
+
+  /* Timeline */
+  .timeline { position: relative; margin: 18px 0 0; padding: 0; list-style: none; }
+  .timeline::before { content: ""; position: absolute; top: 8px; bottom: 8px; right: 17px; width: 3px; background: #eadfea; border-radius: 3px; }
+  .timeline li { position: relative; padding: 0 52px 22px 0; }
+  .timeline .marker {
+    position: absolute; right: 0; top: 0;
+    width: 37px; height: 37px; border-radius: 50%;
+    background: var(--aub); color: #fff;
+    display: grid; place-items: center; font-weight: 700; font-size: 14px;
+    box-shadow: 0 0 0 4px #fff;
+  }
+  .timeline li.latest .marker { background: var(--blue); }
+  .timeline li.soon .marker { background: var(--orange); }
+  .phase { border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; background: #fff; }
+  .phase h3 { margin: 0 0 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .phase ul { margin: 6px 0 0; padding-inline-start: 20px; }
+
+  /* Diagram */
+  .diagram { width: 100%; overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: #fcfbfc; padding: 8px; }
+  .diagram svg { display: block; width: 100%; min-width: 760px; height: auto; }
+
+  /* Components filter */
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 14px 0; }
+  .toolbar input[type="search"] {
+    flex: 1 1 260px;
+    padding: 9px 14px;
+    border: 1px solid #cfc8cf;
+    border-radius: 9px;
+    font: inherit;
+    background: #fff;
+  }
+  .toolbar input[type="search"]:focus { outline: 2px solid var(--blue); border-color: var(--blue); }
+  .chip {
+    border: 1px solid #d6cfd6; background: #fff; color: var(--text);
+    padding: 6px 14px; border-radius: 999px; cursor: pointer; font: inherit; font-size: 14px;
+  }
+  .chip:hover { border-color: var(--aub-2); }
+  .chip.on { background: var(--aub); border-color: var(--aub); color: #fff; }
+  .count-label { color: var(--muted); font-size: 13.5px; }
+  .comp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .comp { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; background: #fff; transition: box-shadow .15s, transform .15s; }
+  .comp:hover { box-shadow: var(--shadow); transform: translateY(-1px); }
+  .comp header { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; flex-wrap: wrap; }
+  .comp h4 { margin: 0; font-size: 16px; }
+  .comp .path { display: block; margin: 4px 0 6px; font-size: 12.5px; color: var(--muted); }
+  .comp .path code { white-space: normal; word-break: break-all; }
+  .comp p { margin: 4px 0; font-size: 14.5px; }
+  .comp ul { margin: 6px 0 0; padding-inline-start: 18px; font-size: 14px; }
+  .cat { font-size: 12px; padding: 1px 9px; border-radius: 999px; background: #f3eef3; color: var(--aub); white-space: nowrap; }
+  .cat[data-c="chat"] { background: #e6f4fb; color: var(--blue-dark); }
+  .cat[data-c="tasks"] { background: #e3f4ee; color: var(--green); }
+  .cat[data-c="auth"] { background: #fdf1e1; color: #a8641a; }
+  .cat[data-c="desktop"] { background: #fdeaf0; color: #b3174a; }
+  .empty-filter { display: none; color: var(--muted); padding: 18px; text-align: center; border: 1px dashed var(--line); border-radius: 10px; }
+
+  .flow { counter-reset: step; list-style: none; padding: 0; margin: 10px 0; }
+  .flow li { counter-increment: step; position: relative; padding: 6px 40px 6px 0; }
+  .flow li::before {
+    content: counter(step);
+    position: absolute; right: 0; top: 8px;
+    width: 26px; height: 26px; border-radius: 50%;
+    background: #e6f4fb; color: var(--blue-dark);
+    display: grid; place-items: center; font-size: 13px; font-weight: 700;
+  }
+
+  footer.page-foot { color: var(--muted); font-size: 13px; text-align: center; margin-top: 10px; }
+
+  @media (max-width: 980px) {
+    .sidebar { position: static; width: auto; padding: 12px 14px; }
+    .sidebar nav { display: none; }
+    .sidebar.open nav { display: block; margin-top: 10px; }
+    .brand { border-bottom: none; margin-bottom: 0; padding-bottom: 4px; }
+    .sidebar .foot { display: none; }
+    .menu-btn {
+      display: inline-block; margin-inline-start: auto;
+      background: rgba(255,255,255,.14); color: #fff; border: 1px solid rgba(255,255,255,.25);
+      border-radius: 8px; padding: 6px 12px; font: inherit; cursor: pointer;
+    }
+    main { margin-right: 0; padding: 18px 14px 40px; }
+    .grid.cols-2, .grid.cols-3, .comp-grid { grid-template-columns: 1fr; }
+    .hero { padding: 24px 20px; }
+    .hero h1 { font-size: 24px; }
+    section.block { padding: 20px 16px; }
+  }
+  @media print {
+    .sidebar, .toolbar { display: none; }
+    main { margin: 0; padding: 0; }
+    section.block { box-shadow: none; break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+
+<aside class="sidebar" id="sidebar">
+  <div class="brand">
+    <div class="brand-logo">E</div>
+    <div>
+      <strong>Expertex</strong>
+      <small>توثيق المعمارية · AllInOne</small>
+    </div>
+    <button class="menu-btn" type="button" id="menuBtn" aria-expanded="false" aria-controls="nav">القائمة ☰</button>
+  </div>
+  <div class="nav-title">المحتويات</div>
+  <nav id="nav">
+    <a href="#overview"><span class="num">1</span> نظرة عامة</a>
+    <a href="#architecture"><span class="num">2</span> المعمارية العامة</a>
+    <a href="#phases"><span class="num">3</span> إزاي المشروع اتبنى</a>
+    <a href="#projects"><span class="num">4</span> مشاريع الـ Solution</a>
+    <a href="#components"><span class="num">5</span> الـ Components والصفحات</a>
+    <a href="#services"><span class="num">6</span> الـ Services والـ Real-time</a>
+    <a href="#database"><span class="num">7</span> قاعدة البيانات والـ Migrations</a>
+    <a href="#run"><span class="num">8</span> إزاي تشغّل المشروع</a>
+  </nav>
+  <div class="foot">الملف ده مكتوب من الكود الفعلي الموجود في الـ repository، ومفيهوش أي كلمات سر.</div>
+</aside>
+
+<main>
+
+<div class="hero">
+  <h1>Expertex (AllInOne) — توثيق المعمارية والـ Components</h1>
+  <p>شرح منظّم لإزاي مشروع <strong>Expertex</strong> اتبنى، والـ layers والمشاريع اللي جواه، وكل صفحة وcomponent وservice، وشكل قاعدة البيانات، وطريقة التشغيل محلياً. كل المعلومات هنا متراجعة من الملفات الموجودة فعلاً في الكود.</p>
+  <div class="tags">
+    <span>.NET 10</span>
+    <span>Blazor Interactive Server</span>
+    <span>ASP.NET Core Identity</span>
+    <span>EF Core + SQL Server</span>
+    <span>WPF + WebView2</span>
+    <span>Slack-style UI</span>
+    <span>ClickUp-style Tasks</span>
+  </div>
+</div>
+
+<!-- ===================== 1. OVERVIEW ===================== -->
+<section class="block" id="overview">
+  <h2><span class="dot"></span> 1. نظرة عامة (Overview &amp; Tech Stack)</h2>
+  <p class="lead">إيه هو المشروع، بيتكوّن من إيه، ومين بيستخدمه.</p>
+
+  <p>
+    <strong>Expertex</strong> (اسم الـ solution والكود <code>AllInOne</code>) هو <strong>internal team workspace</strong> بيشتغل على الشبكة المحلية للمكتب:
+    جهاز الـ PC بتاع المكتب بيشغّل السيرفر، وكل موظف بيفتح نافذة الـ Desktop (أو المتصفح) ويتصل بالسيرفر ده.
+    الفكرة إنه بديل محلي داخلي بيجمع <strong>الشات زي Slack</strong> و<strong>إدارة المهام زي ClickUp</strong> في مكان واحد،
+    ومعاه <strong>Code Review</strong> (GitHub pull requests + AI review) مخطط له في مرحلة جاية، ولسه مش متنفذ.
+  </p>
+
+  <h3>الـ Tech Stack</h3>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>الجزء</th><th>التقنية</th><th>فين في الكود</th></tr></thead>
+    <tbody>
+      <tr><td>المنصة</td><td>.NET 10 (<code>net10.0</code>، والـ Desktop على <code>net10.0-windows</code>)</td><td>كل ملفات <code>*.csproj</code></td></tr>
+      <tr><td>الواجهة والسيرفر</td><td>ASP.NET Core <strong>Blazor Web App</strong> بـ <strong>Interactive Server</strong> render mode (الاتصال بين المتصفح والسيرفر عن طريق دائرة Blazor اللي مبنية على SignalR)</td><td><code>src/AllInOne.Web/Program.cs</code>، <code>Components/App.razor</code></td></tr>
+      <tr><td>الـ Real-time</td><td>Broadcasters جوه نفس الـ process عبارة عن <code>event</code> على singleton services (<code>ChatBroadcaster</code>، <code>UnreadTracker</code>، <code>PresenceTracker</code>، <code>TaskBoardNotifier</code>)، والتحديث بيوصل للمتصفح عن طريق Blazor Server</td><td><code>src/AllInOne.Web/Services/</code></td></tr>
+      <tr><td>قاعدة البيانات</td><td>EF Core 10 + SQL Server (<code>Microsoft.EntityFrameworkCore.SqlServer</code>). الـ connection string الافتراضي في <code>appsettings.json</code> بيستخدم <strong>SQL Server LocalDB</strong>، والـ README بيقول إن جهاز المكتب يستخدم <strong>SQL Server Express</strong></td><td><code>Data/ApplicationDbContext.cs</code>، <code>Data/Migrations/</code></td></tr>
+      <tr><td>تسجيل الدخول والصلاحيات</td><td>ASP.NET Core Identity (<code>IdentityCore</code> + Roles + Identity cookies)، وصفحات Login جاهزة من قالب Identity</td><td><code>Components/Account/</code>، <code>Data/IdentitySeed.cs</code></td></tr>
+      <tr><td>تطبيق الـ Desktop</td><td><strong>WPF</strong> + <strong>Microsoft.Web.WebView2</strong> بيعرض نفس تطبيق الويب جوه نافذة Windows</td><td><code>src/AllInOne.Desktop/</code></td></tr>
+      <tr><td>ضغط الميديا</td><td><code>ffmpeg</code> (بيتنادى كـ process خارجي) لضغط الصور والفيديو والصوت</td><td><code>Services/MediaCompressor.cs</code></td></tr>
+      <tr><td>تخزين الملفات</td><td>ملفات محلية على السيرفر في <code>App_Data/chat</code> و<code>App_Data/attachments</code></td><td><code>ChatService</code>، <code>TaskService</code></td></tr>
+      <tr><td>التشغيل كخدمة</td><td><code>UseWindowsService()</code> + سكريبت <code>scripts/install-service.ps1</code> لتثبيت السيرفر كـ Windows Service</td><td><code>Program.cs</code>، <code>scripts/</code></td></tr>
+      <tr><td>الستايل</td><td>CSS بستايل Slack (لون Aubergine <code>#3f0e40</code> وخط Lato) + ستايل ClickUp لصفحة المهام</td><td><code>wwwroot/slack.css</code>، <code>wwwroot/workspace.css</code>، <code>wwwroot/app.css</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>الأدوار (Roles)</h3>
+  <p>الأدوار متعرّفة في <code>src/AllInOne.Domain/AppRoles.cs</code>:</p>
+  <div class="grid cols-3">
+    <div class="card">
+      <h4><span class="pill role">Owner</span></h4>
+      <p>صاحب الحساب الأساسي. هو الوحيد اللي يقدر يفتح صفحة <code>Admin</code> ويعمل حسابات للفريق. وعنده صلاحيات الإدارة (<code>canManage</code>) في المهام والقنوات.</p>
+    </div>
+    <div class="card">
+      <h4><span class="pill role">TeamLead</span></h4>
+      <p>عنده <code>canManage</code>: يعمل Lists (Projects) ومهام ويسندها، ويعمل Channels، ويعدّل أو يمسح رسايل غيره.</p>
+    </div>
+    <div class="card">
+      <h4><span class="pill role">Developer</span></h4>
+      <p>يشوف المهام ويشتغل على المهام المسندة له بس (يعدّلها أو ينقلها)، ويستخدم الشات عادي.</p>
+    </div>
+  </div>
+  <div class="note info">التسجيل الذاتي مقفول: صفحة <code>/Account/Register</code> بتعرض "Registration is closed"، والحسابات بتتعمل من <code>Admin</code> بس.</div>
+</section>
+
+<!-- ===================== 2. ARCHITECTURE ===================== -->
+<section class="block" id="architecture">
+  <h2><span class="dot"></span> 2. المعمارية العامة (System Architecture Diagram)</h2>
+  <p class="lead">المشروع ماشي على فكرة <strong>Clean Architecture</strong>: الـ Domain في القلب، وحواليه Application ثم Infrastructure ثم الواجهات.</p>
+
+  <div class="diagram">
+  <svg viewBox="0 0 1000 640" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="System architecture diagram" font-family="Segoe UI, Tahoma, sans-serif">
+    <defs>
+      <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+        <path d="M0 0 L10 5 L0 10 z" fill="#522653"/>
+      </marker>
+      <marker id="arrowDash" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+        <path d="M0 0 L10 5 L0 10 z" fill="#8a6a8b"/>
+      </marker>
+    </defs>
+
+    <!-- Clients -->
+    <text x="20" y="30" font-size="15" font-weight="700" fill="#3f0e40">Clients</text>
+    <rect x="20" y="45" width="230" height="110" rx="12" fill="#3f0e40"/>
+    <text x="135" y="80" font-size="16" font-weight="700" fill="#fff" text-anchor="middle">AllInOne.Desktop</text>
+    <text x="135" y="104" font-size="13" fill="#f0e3f0" text-anchor="middle">WPF + WebView2</text>
+    <text x="135" y="126" font-size="12" fill="#d9c6da" text-anchor="middle">MainWindow · ServerSetupWindow</text>
+    <text x="135" y="143" font-size="12" fill="#d9c6da" text-anchor="middle">mic/cam permission auto-grant</text>
+
+    <rect x="20" y="180" width="230" height="80" rx="12" fill="#522653"/>
+    <text x="135" y="214" font-size="16" font-weight="700" fill="#fff" text-anchor="middle">Browser</text>
+    <text x="135" y="238" font-size="13" fill="#f0e3f0" text-anchor="middle">Edge / Chrome on LAN</text>
+
+    <rect x="20" y="300" width="230" height="70" rx="12" fill="#fff" stroke="#c9bcc9"/>
+    <text x="135" y="330" font-size="14" font-weight="700" fill="#3f0e40" text-anchor="middle">Desktop settings</text>
+    <text x="135" y="352" font-size="12" fill="#616061" text-anchor="middle">%AppData%\Expertex\desktop.json</text>
+
+    <!-- Web -->
+    <text x="300" y="30" font-size="15" font-weight="700" fill="#3f0e40">Server (office PC)</text>
+    <rect x="300" y="45" width="400" height="330" rx="14" fill="#fff" stroke="#3f0e40" stroke-width="2"/>
+    <rect x="300" y="45" width="400" height="44" rx="14" fill="#3f0e40"/>
+    <rect x="300" y="70" width="400" height="19" fill="#3f0e40"/>
+    <text x="500" y="73" font-size="17" font-weight="700" fill="#fff" text-anchor="middle">AllInOne.Web</text>
+
+    <rect x="318" y="102" width="176" height="80" rx="10" fill="#e6f4fb" stroke="#1d9bd1"/>
+    <text x="406" y="128" font-size="14" font-weight="700" fill="#1264a3" text-anchor="middle">Blazor Interactive</text>
+    <text x="406" y="147" font-size="14" font-weight="700" fill="#1264a3" text-anchor="middle">Server</text>
+    <text x="406" y="168" font-size="11.5" fill="#3b5b6b" text-anchor="middle">Pages · Layout · Shared UI</text>
+
+    <rect x="506" y="102" width="176" height="80" rx="10" fill="#fdf1e1" stroke="#e8912d"/>
+    <text x="594" y="128" font-size="14" font-weight="700" fill="#a8641a" text-anchor="middle">Identity + Static SSR</text>
+    <text x="594" y="147" font-size="14" font-weight="700" fill="#a8641a" text-anchor="middle">Login</text>
+    <text x="594" y="168" font-size="11.5" fill="#6b4a20" text-anchor="middle">Cookies · Roles · Admin</text>
+
+    <rect x="318" y="194" width="364" height="76" rx="10" fill="#f3eef3" stroke="#522653"/>
+    <text x="500" y="218" font-size="14" font-weight="700" fill="#3f0e40" text-anchor="middle">Real-time Broadcasters (in-process singletons)</text>
+    <text x="500" y="240" font-size="12" fill="#522653" text-anchor="middle">ChatBroadcaster · UnreadTracker · PresenceTracker</text>
+    <text x="500" y="258" font-size="12" fill="#522653" text-anchor="middle">TaskBoardNotifier</text>
+
+    <rect x="318" y="282" width="176" height="76" rx="10" fill="#e3f4ee" stroke="#007a5a"/>
+    <text x="406" y="310" font-size="14" font-weight="700" fill="#007a5a" text-anchor="middle">Web Services</text>
+    <text x="406" y="331" font-size="12" fill="#2d5a4b" text-anchor="middle">ChatService · TaskService</text>
+    <text x="406" y="348" font-size="12" fill="#2d5a4b" text-anchor="middle">MediaCompressor · SlackText</text>
+
+    <rect x="506" y="282" width="176" height="76" rx="10" fill="#e3f4ee" stroke="#007a5a"/>
+    <text x="594" y="310" font-size="14" font-weight="700" fill="#007a5a" text-anchor="middle">EF Core</text>
+    <text x="594" y="331" font-size="12" fill="#2d5a4b" text-anchor="middle">ApplicationDbContext</text>
+    <text x="594" y="348" font-size="12" fill="#2d5a4b" text-anchor="middle">IdentitySeed · Migrations</text>
+
+    <!-- Application -->
+    <rect x="300" y="410" width="400" height="80" rx="12" fill="#fff" stroke="#1d9bd1" stroke-width="2"/>
+    <text x="500" y="440" font-size="16" font-weight="700" fill="#1264a3" text-anchor="middle">AllInOne.Application</text>
+    <text x="500" y="463" font-size="12.5" fill="#3b5b6b" text-anchor="middle">IChatService · ITaskService · DTOs · ChatKeys</text>
+
+    <!-- Infrastructure -->
+    <rect x="300" y="525" width="400" height="80" rx="12" fill="#fff" stroke="#007a5a" stroke-width="2"/>
+    <text x="500" y="555" font-size="16" font-weight="700" fill="#007a5a" text-anchor="middle">AllInOne.Infrastructure</text>
+    <text x="500" y="578" font-size="12.5" fill="#2d5a4b" text-anchor="middle">AddInfrastructure() — placeholder حالياً (مفيهوش implementations)</text>
+
+    <!-- Storage -->
+    <rect x="750" y="300" width="230" height="90" rx="12" fill="#fff" stroke="#1264a3" stroke-width="2"/>
+    <text x="865" y="332" font-size="15" font-weight="700" fill="#1264a3" text-anchor="middle">SQL Server</text>
+    <text x="865" y="354" font-size="12.5" fill="#3b5b6b" text-anchor="middle">LocalDB (dev) / Express (office)</text>
+    <text x="865" y="373" font-size="12.5" fill="#3b5b6b" text-anchor="middle">Database: AllInOne</text>
+
+    <rect x="750" y="415" width="230" height="80" rx="12" fill="#fff" stroke="#e8912d" stroke-width="2"/>
+    <text x="865" y="447" font-size="15" font-weight="700" fill="#a8641a" text-anchor="middle">Local media storage</text>
+    <text x="865" y="469" font-size="12.5" fill="#6b4a20" text-anchor="middle">App_Data/chat</text>
+    <text x="865" y="486" font-size="12.5" fill="#6b4a20" text-anchor="middle">App_Data/attachments</text>
+
+    <!-- Domain -->
+    <rect x="750" y="525" width="230" height="80" rx="12" fill="#3f0e40"/>
+    <text x="865" y="557" font-size="16" font-weight="700" fill="#fff" text-anchor="middle">AllInOne.Domain</text>
+    <text x="865" y="580" font-size="12.5" fill="#f0e3f0" text-anchor="middle">Entities · Enums · AppRoles</text>
+
+    <!-- Arrows -->
+    <line x1="250" y1="100" x2="298" y2="120" stroke="#522653" stroke-width="2" marker-end="url(#arrow)"/>
+    <line x1="250" y1="220" x2="298" y2="170" stroke="#522653" stroke-width="2" marker-end="url(#arrow)"/>
+    <text x="262" y="92" font-size="11" fill="#522653">HTTP</text>
+    <line x1="135" y1="300" x2="135" y2="262" stroke="#8a6a8b" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrowDash)"/>
+
+    <line x1="500" y1="375" x2="500" y2="408" stroke="#522653" stroke-width="2" marker-end="url(#arrow)"/>
+    <text x="510" y="397" font-size="11" fill="#522653">uses interfaces</text>
+    <line x1="500" y1="490" x2="500" y2="523" stroke="#8a6a8b" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrowDash)"/>
+
+    <line x1="700" y1="320" x2="748" y2="335" stroke="#522653" stroke-width="2" marker-end="url(#arrow)"/>
+    <line x1="700" y1="350" x2="748" y2="445" stroke="#522653" stroke-width="2" marker-end="url(#arrow)"/>
+
+    <line x1="700" y1="450" x2="748" y2="550" stroke="#8a6a8b" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrowDash)"/>
+    <line x1="700" y1="565" x2="748" y2="565" stroke="#8a6a8b" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrowDash)"/>
+    <line x1="865" y1="525" x2="640" y2="492" stroke="#8a6a8b" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrowDash)"/>
+  </svg>
+  </div>
+
+  <h3>إزاي تقرا الرسم</h3>
+  <ul>
+    <li><strong>Clients:</strong> نافذة <code>AllInOne.Desktop</code> (WPF فيها <code>WebView2</code>) والمتصفح، الاتنين بيفتحوا نفس تطبيق الويب على السيرفر عن طريق HTTP.</li>
+    <li><strong><code>AllInOne.Web</code>:</strong> هو السيرفر والواجهة مع بعض: صفحات Blazor Interactive Server، وASP.NET Core Identity، وصفحة Login اللي بتترندر Static SSR بفورم POST عادي، والـ broadcasters المسؤولة عن التحديث اللحظي.</li>
+    <li><strong><code>AllInOne.Application</code>:</strong> فيه الـ interfaces (<code>IChatService</code>، <code>ITaskService</code>) والـ DTOs. الصفحات بتتعامل مع الـ interfaces دي.</li>
+    <li><strong>ملاحظة مهمة عن مكان التنفيذ:</strong> تنفيذ <code>IChatService</code> و<code>ITaskService</code> موجود فعلياً في <code>src/AllInOne.Web/Services/</code> (<code>ChatService</code> و<code>TaskService</code>)، وكمان <code>ApplicationDbContext</code> والـ migrations موجودين في <code>src/AllInOne.Web/Data/</code>. مشروع <code>AllInOne.Infrastructure</code> موجود في الـ solution بس محتواه حالياً <code>AddInfrastructure()</code> بترجع الـ services زي ما هي من غير أي تسجيل.</li>
+    <li><strong><code>AllInOne.Domain</code>:</strong> الـ entities والـ enums والأدوار، ومش بيعتمد على أي مشروع تاني.</li>
+    <li>الأسهم المتقطعة معناها اعتماد على مستوى المشاريع (project references) أو قراءة إعدادات، مش تدفق بيانات وقت التشغيل.</li>
+  </ul>
+
+  <h3>اعتماد المشاريع على بعض (Project References)</h3>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>المشروع</th><th>بيعتمد على</th></tr></thead>
+    <tbody>
+      <tr><td><code>AllInOne.Domain</code></td><td>—</td></tr>
+      <tr><td><code>AllInOne.Application</code></td><td><code>AllInOne.Domain</code></td></tr>
+      <tr><td><code>AllInOne.Infrastructure</code></td><td><code>AllInOne.Application</code>، <code>AllInOne.Domain</code></td></tr>
+      <tr><td><code>AllInOne.Web</code></td><td><code>AllInOne.Infrastructure</code>، <code>AllInOne.Application</code></td></tr>
+      <tr><td><code>AllInOne.Desktop</code></td><td>— (مستقل، بيتصل بالسيرفر عن طريق HTTP بس)</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<!-- ===================== 3. PHASES ===================== -->
+<section class="block" id="phases">
+  <h2><span class="dot"></span> 3. إزاي المشروع اتبنى — خطوة بخطوة (How It Was Built — Phase by Phase)</h2>
+  <p class="lead">المراحل مرتبة حسب تطور المشروع. ترتيب الـ migrations في قاعدة البيانات بيأكد تسلسل الأساس: Identity، ثم Tasks، ثم Chat ومرفقاته، ثم Threads والـ Unreads.</p>
+
+  <div class="note info">
+    <strong>ملحوظة:</strong> ملف <code>README.md</code> لسه بيوصف 3 مراحل بس (Login والـ shell، ثم Tasks، ثم Chat)، فالمراحل 3 و4 و5 اللي تحت متجمّعة من حالة الكود الحالية مش من الـ README.
+  </div>
+
+  <ol class="timeline">
+    <li>
+      <span class="marker">1</span>
+      <div class="phase">
+        <h3>Phase 1 — الأساس: Clean Architecture + Identity + Desktop Shell <span class="pill done">منفّذ</span></h3>
+        <ul>
+          <li>تقسيم الـ solution <code>AllInOne.slnx</code> لخمس مشاريع: <code>Domain</code>، <code>Application</code>، <code>Infrastructure</code>، <code>Web</code>، <code>Desktop</code>.</li>
+          <li>ASP.NET Core Identity مع الأدوار <code>Owner</code>، <code>TeamLead</code>، <code>Developer</code> (<code>AppRoles</code>)، وmigration <code>CreateIdentitySchema</code>.</li>
+          <li>تسجيل دخول محلي بصفحة <code>/Account/Login</code>، وإضافة <code>DisplayName</code> للمستخدم (migration <code>AddUserDisplayName</code>).</li>
+          <li>عمل حساب الـ Owner تلقائياً عند بدء التشغيل عن طريق <code>IdentitySeed</code>، واللي كمان بينفّذ <code>MigrateAsync()</code>.</li>
+          <li>App shell أولي فيه Home وTasks وChat وReviews وAdmin.</li>
+          <li>تطبيق Desktop بـ WPF + WebView2 (<code>MainWindow</code>)، ونافذة <code>ServerSetupWindow</code> لإدخال عنوان السيرفر أول مرة، وحفظه في <code>%AppData%\Expertex\desktop.json</code>.</li>
+        </ul>
+      </div>
+    </li>
+    <li>
+      <span class="marker">2</span>
+      <div class="phase">
+        <h3>Phase 2 — Tasks + Chat <span class="pill done">منفّذ</span></h3>
+        <ul>
+          <li><strong>Tasks:</strong> Lists (الـ entity اسمها <code>Project</code>)، والحالات <code>To Do</code> / <code>In Progress</code> / <code>In Review</code> / <code>Done</code>، والأولويات <code>Low</code> / <code>Normal</code> / <code>High</code> / <code>Urgent</code>، والإسناد لشخص، وتاريخ التسليم، والـ Labels، والتعليقات، والمرفقات (حد أقصى 10 MB)، وسجل النشاط (<code>TaskActivity</code>).</li>
+          <li>فلاتر: مهامي، حسب الشخص، حسب الـ List، والمتأخرة (<code>TaskBoardFilter</code>).</li>
+          <li><strong>Chat:</strong> قناة <code>#general</code> وقناة لكل List (<code>channel:p:{projectId}</code>) والرسائل المباشرة DMs (<code>dm:{a}:{b}</code>) عن طريق <code>ChatKeys</code>.</li>
+          <li>مرفقات الشات (<code>ChatAttachment</code>) مع ضغط الميديا بـ <code>ffmpeg</code>، والتفاعلات (<code>ChatReaction</code>)، والنجوم على المحادثات (<code>ChatStar</code>)، والتثبيت (<code>ChatPin</code>).</li>
+          <li>ربط رسالة بمهمة (<code>LinkedTaskId</code>)، وعرض مهام الشخص جوه الـ DM.</li>
+          <li>Migrations: <code>AddTasks</code>، <code>AddChat</code>، <code>AddChatAttachments</code>، <code>AddChatReactions</code>، <code>AddChatStarsAndPins</code>.</li>
+        </ul>
+      </div>
+    </li>
+    <li>
+      <span class="marker">3</span>
+      <div class="phase">
+        <h3>Phase 3 — واجهة بستايل Slack Desktop <span class="pill done">منفّذ</span></h3>
+        <ul>
+          <li>Shell من 4 مناطق في <code>MainLayout.razor</code>: الشريط العلوي (<code>sk-top</code>)، والـ rail الجانبي (<code>sk-rail</code>)، وقائمة المحادثات (<code>sk-side</code>)، ومنطقة المحتوى (<code>sk-main</code>)، بلون Aubergine.</li>
+          <li>خط <strong>Lato</strong> (متحمّل من Google Fonts في <code>App.razor</code>) ومتغيرات التصميم في <code>wwwroot/slack.css</code>.</li>
+          <li>نظام أيقونات SVG في <code>Icon.razor</code> فيه <strong>71</strong> أيقونة.</li>
+          <li>تنسيق الرسايل Markdown (bold، italic، strike، code، code block، lists، quote، links) و<strong><code>@mentions</code></strong> عن طريق <code>SlackText.Render</code>.</li>
+          <li>تجميع الرسايل المتتالية من نفس الشخص خلال أقل من 5 دقايق (وضع <code>compact</code>)، وفواصل الأيام.</li>
+          <li>شريط إجراءات بيظهر لما تقف بالماوس على الرسالة (hover actions): reactions سريعة، رد في thread، pin، نسخ، والمزيد.</li>
+          <li>لوحة جانبية يمين (<code>_panel</code>) للتفاصيل والملفات والـ Pins والـ thread ومهام الشخص.</li>
+          <li>صفحات <code>Home</code> و<code>Dms</code> و<code>Activity</code> و<code>Later</code>، و<code>EmojiPicker</code> مصنّف.</li>
+          <li>بحث سريع <kbd>Ctrl K</kbd> (Jump to) واختصارات لوحة المفاتيح.</li>
+        </ul>
+      </div>
+    </li>
+    <li>
+      <span class="marker">4</span>
+      <div class="phase">
+        <h3>Phase 4 — Threads + Unreads محفوظة + Clips <span class="pill done">منفّذ</span></h3>
+        <ul>
+          <li><strong>Threads:</strong> عمود <code>ParentMessageId</code> على <code>ChatMessage</code> كـ self-FK، والرد على رد بيتضاف لنفس الـ thread الأصلي (مستوى واحد زي Slack). ولوحة thread جوه <code>Chat</code> وصفحة <code>/threads</code>.</li>
+          <li><strong>Unreads محفوظة:</strong> جدول <code>ChatReadStates</code> بيسجل آخر وقت قراءة لكل مستخدم في كل محادثة، و<code>UnreadTracker</code> بيحمّل الحالة من قاعدة البيانات عند بدء السيرفر، فالـ badges بتفضل موجودة بعد إعادة التشغيل.</li>
+          <li>Migration <code>AddChatThreadsAndReadStates</code>.</li>
+          <li><strong>Slack Clips:</strong> تسجيل audio clip وvideo clip من الـ composer باستخدام <code>MediaRecorder</code> و<code>getUserMedia</code> (دوال <code>window.expertex</code> في <code>App.razor</code>)، وتشغيل الصوت مع waveform.</li>
+          <li>في الـ Desktop: <code>MainWindow.xaml.cs</code> بيوافق تلقائياً على إذن الميكروفون والكاميرا بس لو الطلب جاي من نفس الـ host والـ port بتوع سيرفر المكتب.</li>
+        </ul>
+      </div>
+    </li>
+    <li class="latest">
+      <span class="marker">5</span>
+      <div class="phase">
+        <h3>Phase 5 — تحسين لوحة المهام بستايل ClickUp + زرار Login <span class="pill latest">الأحدث</span></h3>
+        <ul>
+          <li>عرضين في <code>Tasks.razor</code>: <strong>Board</strong> و<strong>List</strong>، مع عدّاد للمهام المطابقة للفلاتر.</li>
+          <li>سحب وإفلات الكروت بين الأعمدة (HTML drag &amp; drop: <code>draggable</code>، <code>ondragstart</code>، <code>ondrop</code>) مع تمييز العمود المستهدف (<code>is-drop-target</code>).</li>
+          <li>إضافة سريعة inline جوه العمود أو المجموعة (<code>QuickAddCard</code>، "Task name, Enter to save").</li>
+          <li>علامة الأولوية (<code>flag</code>)، وتاريخ التسليم، واسم الـ List، وصورة المسؤول على الكارت، وزرار "Mark as done".</li>
+          <li>Toolbar فيه بحث "Search tasks..." وفلاتر List / Assignee / Priority عن طريق <code>FilterSelect</code>، وchips لـ "Assigned to me" و"Overdue"، و"Clear filters".</li>
+          <li>عرض List مجمّع حسب الحالة مع إمكانية طي كل مجموعة.</li>
+          <li><code>TaskBoardNotifier</code>: بيحدّث عدّادات المهام المفتوحة لكل List في الـ sidebar فوراً بعد إنشاء أو تعديل أو نقل مهمة.</li>
+          <li>زرار Login: spinner ونص <code>Signing in...</code> أول ما تدوس عليه، ومنع الإرسال المكرر.</li>
+        </ul>
+      </div>
+    </li>
+    <li class="soon">
+      <span class="marker">→</span>
+      <div class="phase">
+        <h3>الخطوات الجاية (Roadmap) <span class="pill soon">لسه مش متنفذ</span></h3>
+        <ul>
+          <li><strong>GitHub PRs + AI Code Review:</strong> صفحة <code>/reviews</code> حالياً placeholder مكتوب فيها "Code review comes later" و"Coming in a later phase"، وكارت Code review في <code>Home</code> بيعرض حالة فاضية.</li>
+          <li><strong>Windows Service:</strong> الكود جاهز جزئياً: <code>Program.cs</code> فيه <code>UseWindowsService()</code>، والـ README بيشرح <code>scripts/install-service.ps1</code> اللي بيعمل Service اسمه <code>Expertex</code> ويفتح port 5080 في الـ firewall.</li>
+          <li><strong>نسخ احتياطي تلقائي لـ SQL Server:</strong> مفيش أي كود خاص بيه في الـ repository حالياً.</li>
+        </ul>
+      </div>
+    </li>
+  </ol>
+</section>
+
+<!-- ===================== 4. PROJECTS ===================== -->
+<section class="block" id="projects">
+  <h2><span class="dot"></span> 4. مشاريع الـ Solution (Solution Projects &amp; Layers)</h2>
+  <p class="lead">الـ solution <code>AllInOne.slnx</code> فيه 5 مشاريع تحت فولدر <code>/src/</code>.</p>
+
+  <div class="grid cols-2">
+    <div class="card">
+      <h4><code>AllInOne.Domain</code></h4>
+      <p>قلب النظام: الـ entities والـ enums، من غير أي dependencies خارجية.</p>
+      <ul>
+        <li>المهام: <code>Project</code>، <code>WorkTask</code>، <code>TaskComment</code>، <code>TaskActivity</code>، <code>TaskAttachment</code>، <code>WorkTaskStatus</code>، <code>WorkTaskPriority</code></li>
+        <li>الشات: <code>ChatMessage</code>، <code>ChatAttachment</code>، <code>ChatReaction</code>، <code>ChatStar</code>، <code>ChatPin</code>، <code>ChatReadState</code></li>
+        <li><code>AppRoles</code> (الأدوار)، <code>ProductInfo</code> (الاسم <code>Expertex</code> والوصف <code>Team workspace</code>)</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4><code>AllInOne.Application</code></h4>
+      <p>العقود (interfaces) والـ DTOs اللي الواجهة بتستخدمها.</p>
+      <ul>
+        <li><code>Chat/IChatService.cs</code>: قراءة وإرسال الرسايل، threads، unreads، reactions، pins، stars، تعديل ومسح</li>
+        <li><code>Chat/ChatModels.cs</code>: <code>ChatMessageDto</code>، <code>ChatThreadDto</code>، <code>ChatAttachmentDto</code>، <code>ChatMediaUpload</code>، <code>ChatKeys</code></li>
+        <li><code>Tasks/ITaskService.cs</code> و<code>Tasks/TaskModels.cs</code>: <code>TaskCardDto</code>، <code>TaskDetailDto</code>، <code>ProjectDto</code>، <code>PersonDto</code>، <code>TaskBoardFilter</code>، <code>TaskUpsertModel</code></li>
+        <li><code>DependencyInjection.cs</code>: <code>AddApplication()</code> فاضية حالياً</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4><code>AllInOne.Infrastructure</code></h4>
+      <p>محجوز لطبقة البنية التحتية حسب Clean Architecture.</p>
+      <ul>
+        <li><code>DependencyInjection.cs</code>: <code>AddInfrastructure()</code> بترجع الـ services من غير تغيير</li>
+        <li>الوصول لقاعدة البيانات والتخزين متنفذ حالياً جوه <code>AllInOne.Web</code></li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4><code>AllInOne.Web</code></h4>
+      <p>تطبيق ASP.NET Core Blazor: السيرفر والواجهة وقاعدة البيانات.</p>
+      <ul>
+        <li><code>Program.cs</code>: إعداد Blazor وIdentity وEF Core وتسجيل الـ services والـ endpoints</li>
+        <li><code>Data/</code>: <code>ApplicationDbContext</code>، <code>ApplicationUser</code>، <code>IdentitySeed</code>، <code>Migrations/</code></li>
+        <li><code>Services/</code>: <code>ChatService</code>، <code>TaskService</code>، <code>ChatBroadcaster</code>، <code>UnreadTracker</code>، <code>PresenceTracker</code>، <code>TaskBoardNotifier</code>، <code>MediaCompressor</code>، <code>SlackText</code>، <code>ConversationDirectory</code></li>
+        <li><code>Components/</code>: <code>App</code>، <code>Routes</code>، <code>Layout/</code>، <code>Pages/</code>، <code>Shared/</code>، <code>Account/</code></li>
+        <li><code>wwwroot/</code>: <code>slack.css</code>، <code>workspace.css</code>، <code>app.css</code>، <code>brand/</code>، <code>fonts/</code></li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4><code>AllInOne.Desktop</code></h4>
+      <p>نافذة Windows (WPF) بتعرض تطبيق الويب جوه <code>WebView2</code>. عنوانها <code>Expertex</code>.</p>
+      <ul>
+        <li><code>MainWindow.xaml</code> / <code>MainWindow.xaml.cs</code>: فحص السيرفر عن طريق <code>/health</code>، ثم فتحه، وشاشة حالة فيها Retry وChange server</li>
+        <li><code>ServerSetupWindow.xaml</code> / <code>.cs</code>: إدخال عنوان السيرفر والتحقق إنه <code>http</code> أو <code>https</code></li>
+        <li><code>DesktopSettings.cs</code>: حفظ وقراءة عنوان السيرفر</li>
+        <li><code>App.xaml</code>، <code>AssemblyInfo.cs</code></li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>ملفات على مستوى الـ repository</h4>
+      <ul>
+        <li><code>README.md</code>: وصف المراحل الأولى ومتطلبات التشغيل والنشر</li>
+        <li><code>scripts/install-service.ps1</code>: تثبيت السيرفر كـ Windows Service</li>
+        <li><code>.gitignore</code>: بيتجاهل <code>bin/</code>، <code>obj/</code>، <code>publish/</code>، <code>App_Data/</code> وغيرها</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 5. COMPONENTS ===================== -->
+<section class="block" id="components">
+  <h2><span class="dot"></span> 5. كل الـ Components والصفحات (UI Components &amp; Pages Reference)</h2>
+  <p class="lead">دوّر بالاسم أو المسار أو الوظيفة، أو فلتر حسب المجموعة.</p>
+
+  <div class="toolbar">
+    <input type="search" id="compSearch" placeholder="ابحث مثلاً: Chat، Tasks، Icon، Login، WebView2..." aria-label="بحث في الـ Components" />
+    <button type="button" class="chip on" data-filter="all">الكل</button>
+    <button type="button" class="chip" data-filter="shell">Shell &amp; Shared UI</button>
+    <button type="button" class="chip" data-filter="chat">Chat &amp; Communication</button>
+    <button type="button" class="chip" data-filter="tasks">Tasks &amp; Workspace</button>
+    <button type="button" class="chip" data-filter="auth">Auth &amp; Account</button>
+    <button type="button" class="chip" data-filter="desktop">Desktop Shell</button>
+    <span class="count-label" id="compCount"></span>
+  </div>
+
+  <div class="comp-grid" id="compGrid">
+
+    <!-- Shell & Shared -->
+    <article class="comp" data-cat="shell">
+      <header><h4><code>MainLayout</code></h4><span class="cat" data-c="shell">Shell &amp; Shared UI</span></header>
+      <span class="path"><code>src/AllInOne.Web/Components/Layout/MainLayout.razor</code></span>
+      <p>الـ layout الأساسي للمستخدم المسجّل، بستايل Slack من 4 مناطق:</p>
+      <ul>
+        <li>الشريط العلوي: رجوع/تقديم/history، وبحث <kbd>Ctrl K</kbd> في القنوات والأشخاص والـ Lists، وقائمة المساعدة بالاختصارات.</li>
+        <li>الـ rail: Home، DMs (مع badge)، Activity، Later، Tasks، Reviews، وAdmin للـ Owner بس، وزرار Create، وقائمة المستخدم (Profile وSign out).</li>
+        <li>الـ sidebar: Mentions &amp; reactions، Threads، Later، Direct messages، وStarred، وChannels، وDirect messages مع عدّادات غير المقروء وحالة الاتصال. وفي صفحة Tasks بيتحول لعرض All tasks / My tasks / Overdue وقائمة الـ Lists مع عدد المهام المفتوحة.</li>
+        <li>منطقة المحتوى مع header للصفحة (ما عدا صفحة الشات).</li>
+        <li>Modal "Create a channel" (بيعمل <code>Project</code> جديد، وللـ Owner وTeamLead بس).</li>
+        <li>بيسمع لـ <code>Unread.Changed</code>، <code>Presence.Changed</code>، <code>Broadcaster.StarsChanged</code>، <code>TaskChanges.Changed</code>.</li>
+      </ul>
+    </article>
+
+    <article class="comp" data-cat="shell">
+      <header><h4><code>AuthLayout</code></h4><span class="cat" data-c="shell">Shell &amp; Shared UI</span></header>
+      <span class="path"><code>src/AllInOne.Web/Components/Layout/AuthLayout.razor</code></span>
+      <p>Layout صفحات تسجيل الدخول: header فيه اللوجو واسم <code>Expertex</code>، وعنوان "Sign in to Expertex"، والكارت اللي فيه الفورم، وfooter.</p>
+    </article>
+
+    <article class="comp" data-cat="shell">
+      <header><h4><code>ReconnectModal</code></h4><span class="cat" data-c="shell">Shell &amp; Shared UI</span></header>
+      <span class="path"><code>src/AllInOne.Web/Components/Layout/ReconnectModal.razor</code> (+ <code>.css</code>، <code>.js</code>)</span>
+      <p>نافذة إعادة الاتصال الافتراضية بتاعة Blazor لما الاتصال بين المتصفح والسيرفر يقع.</p>
+    </article>
+
+    <article class="comp" data-cat="shell">
+      <header><h4><code>Icon</code></h4><span class="cat" data-c="shell">Shell &amp; Shared UI</span></header>
+      <span class="path"><code>src/AllInOne.Web/Components/Shared/Icon.razor</code></span>
+      <p>نظام أيقونات SVG بستايل Slack (stroke 1.5px). الاستخدام: <code>&lt;Icon Name="home" Size="20" /&gt;</code>. فيه 71 أيقونة زي <code>home</code>، <code>dms</code>، <code>thread</code>، <code>mic</code>، <code>video</code>، <code>board</code>، <code>flag</code>.</p>
+    </article>
+
+    <article class="comp" data-cat="shell">
+      <header><h4><code>EmojiPicker</code></h4><span class="cat" data-c="shell">Shell &amp; Shared UI</span></header>
+      <span class="path"><code>src/AllInOne.Web/Components/Shared/EmojiPicker.razor</code></span>
+      <p>Popover لاختيار الإيموجي: بحث، وتبويبات للفئات، و"Frequently used"، ومعاينة للاسم زي <code>:wave:</code> تحت. بيتستخدم في الـ composer وفي التفاعلات.</p>
+    </article>
+
+    <article class="comp" data-cat="shell">
+      <header><h4><code>FilterSelect</code></h4><span class="cat" data-c="shell">Shell &amp; Shared UI</span></header>
+      <span class="path"><code>src/AllInOne.Web/Components/Shared/FilterSelect.razor</code></span>
+      <p>Dropdown مخصص بستايل ClickUp (<code>cu-select</code>) بخيارات <code>FilterOption</code>. مستخدم في فلاتر صفحة المهام.</p>
+    </article>
+
+    <article class="comp" data-cat="shell">
+      <header><h4><code>TaskComposer</code></h4><span class="cat" data-c="shell">Shell &amp; Shared UI</span></header>
+      <span class="path"><code>src/AllInOne.Web/Components/Shared/TaskComposer.razor</code></span>
+      <p>Modal لإنشاء أو تعديل مهمة: العنوان، الوصف، الـ List، المسؤول، تاريخ التسليم، الأولوية، والـ Tags. مستخدم في <code>Tasks</code> و<code>Chat</code>.</p>
+    </article>
+
+    <article class="comp" data-cat="shell">
+      <header><h4><code>App</code> + JS helpers</h4><span class="cat" data-c="shell">Shell &amp; Shared UI</span></header>
+      <span class="path"><code>src/AllInOne.Web/Components/App.razor</code></span>
+      <p>مستند الـ HTML الأساسي: بيحمّل خط Lato وملفات CSS، و<code>Routes</code>، و<code>ReconnectModal</code>. وبيحدد الـ render mode: <code>InteractiveServer</code> إلا لو الصفحة مش بتقبل interactive routing.</p>
+      <p>فيه كمان <code>window.expertex</code> بدوال JavaScript:</p>
+      <ul>
+        <li>تسجيل الصوت: <code>startAudio</code>، <code>pauseAudio</code>، <code>stopAudio</code>، <code>cancelAudio</code></li>
+        <li>تسجيل الفيديو: <code>openCamera</code>، <code>startVideo</code>، <code>stopVideo</code>، <code>takeVideo</code>، <code>closeCamera</code>، <code>disposeMedia</code></li>
+        <li>تشغيل الـ clips والـ waveform: <code>bindClips</code></li>
+        <li>الـ composer: <code>bindComposer</code>، <code>focusComposer</code>، <code>insertComposer</code>، <code>formatComposer</code></li>
+        <li>متنوعة: <code>scrollEnd</code>، <code>focusId</code>، <code>copyText</code>، <code>revokeUrl</code>، <code>bindShortcuts</code> (<kbd>Ctrl K</kbd> و<kbd>Esc</kbd>)</li>
+      </ul>
+    </article>
+
+    <article class="comp" data-cat="shell">
+      <header><h4><code>Routes</code></h4><span class="cat" data-c="shell">Shell &amp; Shared UI</span></header>
+      <span class="path"><code>src/AllInOne.Web/Components/Routes.razor</code></span>
+      <p>الـ Router مع <code>AuthorizeRouteView</code> والـ layout الافتراضي <code>MainLayout</code>، وبيحوّل غير المسجّل لصفحة الدخول عن طريق <code>RedirectToLogin</code>.</p>
+    </article>
+
+    <article class="comp" data-cat="shell">
+      <header><h4><code>slack.css</code> وباقي ملفات الستايل</h4><span class="cat" data-c="shell">Shell &amp; Shared UI</span></header>
+      <span class="path"><code>src/AllInOne.Web/wwwroot/slack.css</code> · <code>workspace.css</code> · <code>app.css</code></span>
+      <p><code>slack.css</code> فيه متغيرات ألوان Slack (<code>--sk-aubergine: #3f0e40</code>، <code>--sk-green: #007a5a</code>، <code>--sk-gold: #e8912d</code>) وخط <code>--sk-font</code> اللي أوله Lato، وألوان أعمدة المهام (<code>--tk-*</code>)، وستايل زرار الدخول (<code>sk-login-*</code>). <code>app.css</code> بيستخدم خط Inter المحلي من <code>wwwroot/fonts</code>.</p>
+    </article>
+
+    <!-- Chat -->
+    <article class="comp" data-cat="chat">
+      <header><h4><code>Chat</code> — <code>/chat</code></h4><span class="cat" data-c="chat">Chat &amp; Communication</span></header>
+      <span class="path"><code>src/AllInOne.Web/Components/Pages/Chat.razor</code></span>
+      <p>صفحة المحادثة (قناة أو DM). بتاخد query parameters: <code>channel</code>، <code>dm</code>، <code>thread</code>.</p>
+      <ul>
+        <li>Header فيه اسم المحادثة، ونجمة Star، والأعضاء، وبحث جوه المحادثة، وزرار Tasks في الـ DM.</li>
+        <li>تبويبات: Messages، Files، Pins.</li>
+        <li>رسايل مجمّعة (<code>compact</code>)، Markdown و<code>@mentions</code>، مرفقات وصور، ومهام مربوطة.</li>
+        <li>Hover actions: reactions سريعة (✅ 👀 🙌) وEmojiPicker، Reply in thread، إنشاء مهمة من رسالة (في DM وللمديرين)، Pin، Copy، وتعديل/مسح من قائمة More.</li>
+        <li>Composer فيه تنسيق النص، ومرفقات، وإيموجي، وmention، وتسجيل video clip وaudio clip.</li>
+        <li>لوحة جانبية: details، files، pins، thread، person.</li>
+        <li>بيعلّم المحادثة كمقروءة عن طريق <code>Unread.MarkRead</code>، وبيتحدّث لحظياً من <code>ChatBroadcaster</code>.</li>
+      </ul>
+    </article>
+
+    <article class="comp" data-cat="chat">
+      <header><h4><code>Threads</code> — <code>/threads</code></h4><span class="cat" data-c="chat">Chat &amp; Communication</span></header>
+      <span class="path"><code>src/AllInOne.Web/Components/Pages/Threads.razor</code></span>
+      <p>بيعرض الـ threads اللي المستخدم بدأها أو رد فيها (<code>GetThreadsAsync</code>): الرسالة الأصلية وآخر ردود، وعدد الردود، ولينك بيفتح الـ thread في <code>/chat?...&amp;thread={id}</code>. بيتحدّث مع <code>MessagePosted</code> و<code>MessageDeleted</code>.</p>
+    </article>
+
+    <article class="comp" data-cat="chat">
+      <header><h4><code>Dms</code> — <code>/dms</code></h4><span class="cat" data-c="chat">Chat &amp; Communication</span></header>
+      <span class="path"><code>src/AllInOne.Web/Components/Pages/Dms.razor</code></span>
+      <p>قائمة الرسائل المباشرة مع كل زميل: آخر رسالة ووقتها، وحالة الاتصال، وعدد غير المقروء، وبحث "Find a DM". مترتبة بالأحدث.</p>
+    </article>
+
+    <article class="comp" data-cat="chat">
+      <header><h4><code>ActivityFeed</code> — <code>/activity</code></h4><span class="cat" data-c="chat">Chat &amp; Communication</span></header>
+      <span class="path"><code>src/AllInOne.Web/Components/Pages/ActivityFeed.razor</code></span>
+      <p>نشاط المستخدم: تبويبات All / Mentions / Tasks. الـ mentions هي الرسايل اللي فيها <code>@الاسم</code> أو <code>@here</code> أو <code>@channel</code> أو <code>@everyone</code>، والـ Tasks هي المهام المتشاركة في DM. بيعرض آخر 100 عنصر.</p>
+    </article>
+
+    <article class="comp" data-cat="chat">
+      <header><h4><code>Later</code> — <code>/later</code></h4><span class="cat" data-c="chat">Chat &amp; Communication</span></header>
+      <span class="path"><code>src/AllInOne.Web/Components/Pages/Later.razor</code></span>
+      <p>المحادثات المعلّمة بنجمة (Starred conversations) والرسايل المثبّتة (Pinned messages) من كل المحادثات اللي المستخدم شايفها.</p>
+    </article>
+
+    <article class="comp" data-cat="chat">
+      <header><h4><code>Home</code> — <code>/</code></h4><span class="cat" data-c="chat">Chat &amp; Communication</span></header>
+      <span class="path"><code>src/AllInOne.Web/Components/Pages/Home.razor</code></span>
+      <p>لوحة البداية: تحية للمستخدم، وأزرار لفتح <code>#general</code> و"My tasks"، وكروت أرقام (مهامي المفتوحة، المتأخرة، المستنية مراجعة، الزملاء المتصلين)، وأقسام Team workload وOverdue وMy tasks، وكارت Code review فاضي لحد ما الميزة تتنفذ.</p>
+    </article>
+
+    <!-- Tasks & workspace -->
+    <article class="comp" data-cat="tasks">
+      <header><h4><code>Tasks</code> — <code>/tasks</code></h4><span class="cat" data-c="tasks">Tasks &amp; Workspace</span></header>
+      <span class="path"><code>src/AllInOne.Web/Components/Pages/Tasks.razor</code></span>
+      <p>لوحة المهام بستايل ClickUp. Query parameters: <code>view</code>، <code>project</code>، <code>id</code>، <code>create</code>، <code>assignee</code>.</p>
+      <ul>
+        <li>عرض Board بأعمدة الحالات الأربعة مع drag &amp; drop، وعرض List مجمّع حسب الحالة.</li>
+        <li>بحث وفلاتر List / Assignee / Priority و"Assigned to me" و"Overdue".</li>
+        <li>إضافة سريعة inline، و"New Task" و"New List" للـ Owner وTeamLead.</li>
+        <li>Drawer لتفاصيل المهمة: الحالة، المسؤول، الأولوية، التسليم، الـ Labels، الوصف، التعليقات، المرفقات، وسجل النشاط، وأزرار نقل الحالة.</li>
+        <li>بينادي <code>TaskChanges.NotifyChanged()</code> بعد التغييرات عشان عدّادات الـ sidebar تتحدّث.</li>
+      </ul>
+    </article>
+
+    <article class="comp" data-cat="tasks">
+      <header><h4><code>Reviews</code> — <code>/reviews</code></h4><span class="cat" data-c="tasks">Tasks &amp; Workspace</span></header>
+      <span class="path"><code>src/AllInOne.Web/Components/Pages/Reviews.razor</code></span>
+      <p><span class="pill soon">Placeholder</span> صفحة فاضية مكتوب فيها "Code review comes later" وإن GitHub pull requests وAI review هيتضافوا بعدين.</p>
+    </article>
+
+    <article class="comp" data-cat="tasks">
+      <header><h4><code>Admin</code> — <code>/admin</code></h4><span class="cat" data-c="tasks">Tasks &amp; Workspace</span></header>
+      <span class="path"><code>src/AllInOne.Web/Components/Pages/Admin.razor</code></span>
+      <p>للـ <code>Owner</code> بس (<code>[Authorize(Roles = AppRoles.Owner)]</code>). إنشاء حساب جديد (الاسم، الإيميل، كلمة السر 8 حروف على الأقل، والدور) وعرض جدول الفريق بأدوارهم.</p>
+    </article>
+
+    <article class="comp" data-cat="tasks">
+      <header><h4><code>Error</code> و<code>NotFound</code></h4><span class="cat" data-c="tasks">Tasks &amp; Workspace</span></header>
+      <span class="path"><code>src/AllInOne.Web/Components/Pages/Error.razor</code> · <code>NotFound.razor</code></span>
+      <p>صفحات الأخطاء: <code>/Error</code> للأخطاء غير المتوقعة، و<code>/not-found</code> للصفحات غير الموجودة.</p>
+    </article>
+
+    <!-- Auth -->
+    <article class="comp" data-cat="auth">
+      <header><h4><code>Login</code> — <code>/Account/Login</code></h4><span class="cat" data-c="auth">Auth &amp; Account</span></header>
+      <span class="path"><code>src/AllInOne.Web/Components/Account/Pages/Login.razor</code></span>
+      <p>فورم دخول بـ POST عادي (Static SSR) بيستخدم <code>SignInManager.PasswordSignInAsync</code>، وفيه Email وPassword وRemember me.</p>
+      <p>الزرار <code>#login-submit-btn</code> بيعرض spinner ويغيّر النص لـ <code>Signing in...</code> عند الإرسال، وبيمنع الإرسال المكرر، وبيرجع لحالته الطبيعية مع <code>pageshow</code> و<code>enhancedload</code>. الزرار مش بيتعمله disable فوراً عشان الـ POST ميضيعش.</p>
+    </article>
+
+    <article class="comp" data-cat="auth">
+      <header><h4><code>Register</code> — <code>/Account/Register</code></h4><span class="cat" data-c="auth">Auth &amp; Account</span></header>
+      <span class="path"><code>src/AllInOne.Web/Components/Account/Pages/Register.razor</code></span>
+      <p>بيعرض "Registration is closed" ويطلب من المستخدم يكلم الـ Owner عشان يعمل له حساب.</p>
+    </article>
+
+    <article class="comp" data-cat="auth">
+      <header><h4>باقي صفحات Identity</h4><span class="cat" data-c="auth">Auth &amp; Account</span></header>
+      <span class="path"><code>src/AllInOne.Web/Components/Account/</code></span>
+      <p>صفحات قالب Identity الافتراضية: <code>AccessDenied</code>، <code>Lockout</code>، <code>ForgotPassword</code>، <code>ResetPassword</code>، <code>LoginWith2fa</code>، وصفحات <code>Manage/</code> (زي <code>ChangePassword</code> و<code>Passkeys</code>)، ومكوّنات مساعدة زي <code>RedirectToLogin</code> و<code>StatusMessage</code> و<code>IdentityRedirectManager</code>.</p>
+      <p>الـ Logout بيتم عن طريق <code>POST /Account/Logout</code> المعرّف في <code>IdentityComponentsEndpointRouteBuilderExtensions</code>.</p>
+    </article>
+
+    <article class="comp" data-cat="auth">
+      <header><h4>Identity setup</h4><span class="cat" data-c="auth">Auth &amp; Account</span></header>
+      <span class="path"><code>src/AllInOne.Web/Program.cs</code> · <code>Data/IdentitySeed.cs</code> · <code>Data/ApplicationUser.cs</code></span>
+      <p><code>AddIdentityCore&lt;ApplicationUser&gt;</code> مع Roles، وإيميل فريد، وكلمة سر 8 حروف على الأقل، وIdentity cookies (<code>LoginPath = /Account/Login</code>). <code>IdentitySeed</code> بينفّذ الـ migrations، ويعمل الأدوار، ويعمل حساب الـ Owner لو مش موجود. <code>ApplicationUser</code> فيه <code>DisplayName</code> زيادة.</p>
+    </article>
+
+    <!-- Desktop -->
+    <article class="comp" data-cat="desktop">
+      <header><h4><code>MainWindow</code></h4><span class="cat" data-c="desktop">Desktop Shell</span></header>
+      <span class="path"><code>src/AllInOne.Desktop/MainWindow.xaml</code> · <code>MainWindow.xaml.cs</code></span>
+      <ul>
+        <li>نافذة maximized فيها <code>WebView2</code> ولوحة حالة "Connecting to the office server...".</li>
+        <li>بيتأكد إن السيرفر شغال بطلب <code>GET {server}/health</code> (timeout 4 ثواني).</li>
+        <li>لو مش قادر يوصل، بيعرض رسالة ومعاها Retry وChange server.</li>
+        <li><code>OnPermissionRequested</code>: بيسمح بالميكروفون والكاميرا تلقائياً لو الطلب من نفس host وport السيرفر المحفوظ.</li>
+      </ul>
+    </article>
+
+    <article class="comp" data-cat="desktop">
+      <header><h4><code>ServerSetupWindow</code></h4><span class="cat" data-c="desktop">Desktop Shell</span></header>
+      <span class="path"><code>src/AllInOne.Desktop/ServerSetupWindow.xaml</code> · <code>ServerSetupWindow.xaml.cs</code></span>
+      <p>نافذة "Connect to Expertex" لإدخال عنوان سيرفر المكتب (مثلاً <code>http://192.168.1.10:5080</code>)، وبتتحقق إن العنوان <code>http</code> أو <code>https</code>.</p>
+    </article>
+
+    <article class="comp" data-cat="desktop">
+      <header><h4><code>DesktopSettings</code></h4><span class="cat" data-c="desktop">Desktop Shell</span></header>
+      <span class="path"><code>src/AllInOne.Desktop/DesktopSettings.cs</code></span>
+      <p>بيحفظ عنوان السيرفر في <code>%AppData%\Expertex\desktop.json</code>، وبيقرا كمان من المسار القديم <code>%AppData%\AllInOne\desktop.json</code>. الافتراضي <code>http://localhost:5080</code>.</p>
+    </article>
+
+  </div>
+  <div class="empty-filter" id="compEmpty">مفيش نتائج مطابقة للبحث.</div>
+</section>
+
+<!-- ===================== 6. SERVICES ===================== -->
+<section class="block" id="services">
+  <h2><span class="dot"></span> 6. الـ Services والـ Real-time Flow (Services &amp; Data Flow)</h2>
+  <p class="lead">كل الـ services دي موجودة في <code>src/AllInOne.Web/Services/</code> ومتسجلة في <code>Program.cs</code>.</p>
+
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Service</th><th>العمر (Lifetime)</th><th>الدور</th></tr></thead>
+    <tbody>
+      <tr><td><code>ChatService</code> (<code>IChatService</code>)</td><td>Scoped</td><td>كل منطق الشات مع قاعدة البيانات: قراءة آخر 300 رسالة رئيسية، الإرسال (مع الردود والمرفقات)، threads، reactions، pins، stars، تعديل ومسح، حفظ حالة القراءة في <code>ChatReadStates</code>، وتخزين الملفات في <code>App_Data/chat</code>. بعد كل تغيير بينشر حدث على <code>ChatBroadcaster</code>.</td></tr>
+      <tr><td><code>TaskService</code> (<code>ITaskService</code>)</td><td>Scoped</td><td>الـ Lists والمهام والفلاتر والتعليقات والمرفقات (حد 10 MB، في <code>App_Data/attachments</code>) وسجل النشاط، وعدّادات المهام المفتوحة والمتأخرة. بيعمل List افتراضية اسمها <code>General</code> لو مفيش Lists. وبيطبّق صلاحيات <code>canManage</code>.</td></tr>
+      <tr><td><code>ChatBroadcaster</code></td><td>Singleton</td><td>أحداث جوه نفس الـ process: <code>MessagePosted</code>، <code>MessageUpdated</code>، <code>MessageDeleted</code>، <code>StarsChanged</code>. الصفحات المشتركة بتسمع لها وتعمل re-render.</td></tr>
+      <tr><td><code>UnreadTracker</code></td><td>Singleton</td><td>عدّادات غير المقروء والـ mentions. عند بدء السيرفر (<code>InitializeAsync</code>) بيحمّل آخر 500 رسالة رئيسية لكل محادثة وكل <code>ChatReadState</code> من قاعدة البيانات، وبعدها بيتحدّث من <code>ChatBroadcaster</code>، وبيحفظ كل "mark read" في قاعدة البيانات. الردود جوه الـ threads مش بتتحسب.</td></tr>
+      <tr><td><code>PresenceTracker</code></td><td>Singleton</td><td>بيتبع مين متصل (بعدد الدواير المفتوحة لكل مستخدم) وبيطلق <code>Changed</code> عشان نقطة الاتصال (online/away) تتحدّث.</td></tr>
+      <tr><td><code>TaskBoardNotifier</code></td><td>Singleton</td><td>حدث <code>Changed</code> بيتطلق لما المهام تتغير، و<code>MainLayout</code> بيعيد تحميل الـ Lists وعدّاداتها.</td></tr>
+      <tr><td><code>MediaCompressor</code></td><td>Singleton</td><td>بيحدد نوع الملف (image / video / audio / file) ويضغط الصور لـ JPG (عرض أقصى 1600)، والفيديو لـ MP4 (H.264، عرض أقصى 1280)، والصوت لـ MP3 عن طريق <code>ffmpeg</code>. الملفات العادية بتتخزن زي ما هي.</td></tr>
+      <tr><td><code>SlackText</code></td><td>static</td><td>تحويل نص الرسالة لـ HTML آمن: Markdown وmentions، وكمان <code>Slug</code> لأسماء القنوات، و<code>Initials</code> و<code>AvatarColor</code> للصور الرمزية، و<code>Plain</code> للنص المختصر.</td></tr>
+      <tr><td><code>ConversationDirectory</code></td><td>static</td><td>بيبني قائمة المحادثات اللي المستخدم يشوفها: <code>#general</code> + قناة لكل List + DM مع كل زميل. مستخدم في صفحات Dms وActivity وLater وThreads.</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>إزاي رسالة شات بتتبعت وتوصل للكل من غير refresh</h3>
+  <ol class="flow">
+    <li>المستخدم يكتب في الـ composer في <code>Chat.razor</code> ويدوس Send (أو يسجّل clip).</li>
+    <li><code>Chat.razor</code> بينادي <code>IChatService.SendAsync(...)</code>، والتنفيذ في <code>ChatService</code>.</li>
+    <li>لو فيه مرفقات، <code>MediaCompressor</code> بيضغطها، والملف بيتخزن في <code>App_Data/chat</code> ويتسجل في <code>ChatAttachments</code>.</li>
+    <li>لو الرسالة رد، <code>ParentMessageId</code> بيتحدد على الرسالة الأصلية (والرد على رد بيروح لنفس الـ thread).</li>
+    <li>بعد الحفظ، <code>ChatService</code> بينادي <code>broadcaster.Publish(dto)</code>، ولو رد كمان <code>PublishUpdate</code> للرسالة الأصلية عشان عدّاد الردود.</li>
+    <li>كل دواير Blazor المفتوحة والمشتركة في الحدث (زي <code>Chat</code> و<code>Threads</code>) بتستقبل الحدث وتعمل <code>StateHasChanged</code>، والتحديث بيوصل للمتصفح عن طريق اتصال Blazor Server.</li>
+    <li><code>UnreadTracker</code> كمان بيسمع <code>MessagePosted</code>، فيحدّث العدّادات ويطلق <code>Changed</code>، و<code>MainLayout</code> يحدّث الـ badges في الـ rail والـ sidebar.</li>
+  </ol>
+
+  <h3>رفع الملفات والـ Clips</h3>
+  <ul>
+    <li>الملفات بتتختار بـ <code>InputFile</code>، والـ clips بتتسجل في المتصفح بـ <code>MediaRecorder</code> وترجع لـ Blazor كـ base64، وتتحفظ مؤقتاً في فولدر الـ temp (<code>expertex-up-*</code>، <code>expertex-clip-*</code>، <code>expertex-video-*</code>).</li>
+    <li>حد قراءة ملف الشات في <code>Chat.razor</code> هو 50 MB، والحد الأقصى لرسالة SignalR متظبط على 64 MB في <code>Program.cs</code>.</li>
+    <li>عرض أو تحميل المرفقات بيتم عن طريق endpoints محمية بتسجيل الدخول: <code>/chat/attachments/{id}</code> و<code>/tasks/attachments/{id}</code>.</li>
+    <li>عند مسح رسالة، ردود الـ thread بتتمسح الأول (لأن الـ FK نوعه <code>NoAction</code>)، وملفات المرفقات بتتمسح من القرص، وبعدين بيتنشر <code>MessageDeleted</code>.</li>
+  </ul>
+
+  <h3>التحديث اللحظي في المهام</h3>
+  <ol class="flow">
+    <li>المستخدم ينقل كارت بالسحب، أو يضيف مهمة، أو يعدّلها في <code>Tasks.razor</code>.</li>
+    <li>الصفحة بتحفظ التغيير عن طريق <code>ITaskService</code> (<code>MoveTaskAsync</code>، <code>CreateTaskAsync</code>، <code>UpdateTaskAsync</code>).</li>
+    <li>بعدها بتنادي <code>TaskChanges.NotifyChanged()</code>.</li>
+    <li><code>MainLayout</code> بيعيد تحميل الـ Lists، فعدّاد المهام المفتوحة جنب كل List في الـ sidebar يتحدّث فوراً من غير تنقل.</li>
+  </ol>
+  <div class="note">لوحة المهام نفسها بتتحدّث عند المستخدم اللي عمل التغيير. <code>TaskBoardNotifier</code> مستخدم حالياً لتحديث عدّادات الـ sidebar.</div>
+</section>
+
+<!-- ===================== 7. DATABASE ===================== -->
+<section class="block" id="database">
+  <h2><span class="dot"></span> 7. قاعدة البيانات والـ Migrations (Database Schema &amp; Entities)</h2>
+  <p class="lead"><code>ApplicationDbContext</code> بيورث من <code>IdentityDbContext&lt;ApplicationUser&gt;</code>، يعني جداول Identity موجودة جنب جداول التطبيق.</p>
+
+  <h3>جداول Identity</h3>
+  <p><code>AspNetUsers</code> (مع عمود <code>DisplayName</code>)، <code>AspNetRoles</code>، <code>AspNetUserRoles</code>، <code>AspNetUserClaims</code>، <code>AspNetRoleClaims</code>، <code>AspNetUserLogins</code>، <code>AspNetUserTokens</code>، <code>AspNetUserPasskeys</code>.</p>
+
+  <h3>جداول التطبيق</h3>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Entity</th><th>أهم الحقول</th><th>العلاقات والقيود</th></tr></thead>
+    <tbody>
+      <tr><td><code>Project</code></td><td><code>Name</code>، <code>Description</code>، <code>CreatedById</code></td><td>الـ List في المهام، وكمان قناة شات (<code>channel:p:{id}</code>)</td></tr>
+      <tr><td><code>WorkTask</code></td><td><code>Title</code>، <code>Description</code>، <code>AssigneeId</code>، <code>Priority</code>، <code>DueDate</code>، <code>Status</code>، <code>Labels</code></td><td>تابع لـ <code>Project</code> (Cascade). Indexes على <code>ProjectId</code>، <code>AssigneeId</code>، <code>Status</code></td></tr>
+      <tr><td><code>TaskComment</code></td><td><code>AuthorId</code>، <code>Body</code></td><td>تابع لـ <code>WorkTask</code> (Cascade)</td></tr>
+      <tr><td><code>TaskActivity</code></td><td><code>ActorId</code>، <code>Message</code></td><td>تابع لـ <code>WorkTask</code> (Cascade)</td></tr>
+      <tr><td><code>TaskAttachment</code></td><td><code>FileName</code>، <code>StoredName</code>، <code>ContentType</code>، <code>Size</code>، <code>UploadedById</code></td><td>تابع لـ <code>WorkTask</code> (Cascade)</td></tr>
+      <tr><td><code>ChatMessage</code></td><td><code>ConversationKey</code>، <code>SenderId</code>، <code>Body</code>، <code>LinkedTaskId</code>، <code>ParentMessageId</code></td><td><code>ParentMessageId</code> هو <strong>self-FK</strong> على نفس الجدول (<code>NoAction</code>)، ومعاه index على (<code>ParentMessageId</code>، <code>CreatedAt</code>). وindex على <code>ConversationKey</code></td></tr>
+      <tr><td><code>ChatAttachment</code></td><td><code>FileName</code>، <code>StoredName</code>، <code>ContentType</code>، <code>Kind</code>، <code>Size</code></td><td>تابع لـ <code>ChatMessage</code> (Cascade)</td></tr>
+      <tr><td><code>ChatReaction</code></td><td><code>UserId</code>، <code>Emoji</code></td><td>تابع لـ <code>ChatMessage</code> (Cascade). Unique على (<code>MessageId</code>، <code>UserId</code>، <code>Emoji</code>)</td></tr>
+      <tr><td><code>ChatPin</code></td><td><code>ConversationKey</code>، <code>PinnedById</code></td><td>تابع لـ <code>ChatMessage</code> (Cascade). Unique على <code>MessageId</code></td></tr>
+      <tr><td><code>ChatStar</code></td><td><code>UserId</code>، <code>ConversationKey</code></td><td>نجمة على محادثة كاملة. Unique على (<code>UserId</code>، <code>ConversationKey</code>)</td></tr>
+      <tr><td><code>ChatReadState</code></td><td><code>UserId</code>، <code>ConversationKey</code>، <code>LastReadAt</code></td><td>آخر وقت قراءة لكل مستخدم في كل محادثة. Unique على (<code>UserId</code>، <code>ConversationKey</code>)</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="note info">معرّفات المستخدمين (<code>SenderId</code>، <code>AssigneeId</code>، ...) متخزنة كنصوص (<code>nvarchar(450)</code>) من غير FK مباشر على <code>AspNetUsers</code>، والأسماء بتتجاب عن طريق <code>UserManager</code>.</div>
+
+  <h3>الـ Migrations (بالترتيب)</h3>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>#</th><th>Migration</th><th>اللي عمله</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td><code>00000000000000_CreateIdentitySchema</code></td><td>جداول ASP.NET Core Identity</td></tr>
+      <tr><td>2</td><td><code>20261223093602_AddUserDisplayName</code></td><td>إضافة <code>DisplayName</code> لـ <code>AspNetUsers</code></td></tr>
+      <tr><td>3</td><td><code>20261223105805_AddTasks</code></td><td><code>Projects</code>، <code>WorkTasks</code>، <code>TaskComments</code>، <code>TaskActivities</code>، <code>TaskAttachments</code></td></tr>
+      <tr><td>4</td><td><code>20261223110647_AddChat</code></td><td><code>ChatMessages</code></td></tr>
+      <tr><td>5</td><td><code>20261223113714_AddChatAttachments</code></td><td><code>ChatAttachments</code></td></tr>
+      <tr><td>6</td><td><code>20261223114704_AddChatReactions</code></td><td><code>ChatReactions</code></td></tr>
+      <tr><td>7</td><td><code>20261223115814_AddChatStarsAndPins</code></td><td><code>ChatStars</code>، <code>ChatPins</code></td></tr>
+      <tr><td>8</td><td><code>20261223181651_AddChatThreadsAndReadStates</code></td><td>عمود <code>ParentMessageId</code> والـ self-FK، وجدول <code>ChatReadStates</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>الـ migrations بتتنفذ تلقائياً عند بدء السيرفر عن طريق <code>db.Database.MigrateAsync()</code> في <code>IdentitySeed</code>.</p>
+</section>
+
+<!-- ===================== 8. RUN ===================== -->
+<section class="block" id="run">
+  <h2><span class="dot"></span> 8. إزاي تشغّل المشروع (How to Run Locally)</h2>
+
+  <h3>المتطلبات</h3>
+  <ul>
+    <li>.NET 10 SDK</li>
+    <li>SQL Server LocalDB للتطوير، أو SQL Server Express على جهاز المكتب</li>
+    <li>Microsoft Edge WebView2 Runtime لتطبيق الـ Desktop</li>
+    <li><code>ffmpeg</code> موجود على الـ PATH لو هتستخدم ضغط الصور والفيديو والصوت في الشات</li>
+  </ul>
+
+  <h3>Build</h3>
+  <pre><code>dotnet build AllInOne.slnx</code></pre>
+
+  <h3>تشغيل السيرفر</h3>
+  <pre><code>dotnet run --project src\AllInOne.Web\AllInOne.Web.csproj</code></pre>
+  <p>بعدها افتح <code>http://localhost:5080</code>. الـ profile الافتراضي <code>http</code> في <code>Properties/launchSettings.json</code> بيشتغل على <code>http://localhost:5080</code>.</p>
+  <p>عشان أجهزة تانية على الشبكة توصل للسيرفر، استخدم profile <code>lan</code> اللي بيسمع على <code>http://0.0.0.0:5080</code>:</p>
+  <pre><code>dotnet run --project src\AllInOne.Web\AllInOne.Web.csproj --launch-profile lan</code></pre>
+  <p>للتأكد إن السيرفر شغال: <code>http://localhost:5080/health</code> بيرجع <code>status: ok</code>.</p>
+
+  <h3>تشغيل تطبيق الـ Desktop</h3>
+  <pre><code>dotnet run --project src\AllInOne.Desktop\AllInOne.Desktop.csproj</code></pre>
+  <p>أول مرة هيسألك عن عنوان السيرفر. على نفس الجهاز استخدم <code>http://localhost:5080</code>، ومن جهاز تاني استخدم <code>http://SERVER-IP:5080</code>.</p>
+
+  <h3>حساب الـ Owner</h3>
+  <p>بيانات حساب الـ Owner الافتراضي موجودة في قسم <code>Seed</code> في <code>src/AllInOne.Web/appsettings.json</code> (<code>Seed:OwnerEmail</code> و<code>Seed:OwnerPassword</code> و<code>Seed:OwnerDisplayName</code>). غيّر كلمة السر بعد أول دخول، واعمل باقي الحسابات من صفحة <strong>Admin</strong>.</p>
+
+  <h3>النشر على جهاز المكتب (من الـ README)</h3>
+  <pre><code>dotnet publish src\AllInOne.Web\AllInOne.Web.csproj -c Release -o publish\server
+dotnet publish src\AllInOne.Desktop\AllInOne.Desktop.csproj -c Release -o publish\desktop</code></pre>
+  <p>بعدها شغّل <code>scripts\install-service.ps1</code> كـ Administrator، وانسخ <code>publish\desktop</code> على أجهزة الموظفين. في وضع Production السيرفر بيسمع على <code>http://0.0.0.0:5080</code> حسب <code>appsettings.Production.json</code>.</p>
+</section>
+
+<footer class="page-foot">Expertex (AllInOne) · توثيق المعمارية · الملف self-contained وبيشتغل offline</footer>
+</main>
+
+<script>
+(function () {
+  // Mobile menu
+  var sidebar = document.getElementById('sidebar');
+  var menuBtn = document.getElementById('menuBtn');
+  menuBtn.addEventListener('click', function () {
+    var open = sidebar.classList.toggle('open');
+    menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+
+  // Active section highlight
+  var links = Array.prototype.slice.call(document.querySelectorAll('.sidebar nav a'));
+  var sections = links.map(function (a) { return document.querySelector(a.getAttribute('href')); });
+  function onScroll() {
+    var y = window.scrollY + 80, idx = 0;
+    sections.forEach(function (s, i) { if (s && s.offsetTop <= y) idx = i; });
+    links.forEach(function (a, i) { a.classList.toggle('active', i === idx); });
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+  links.forEach(function (a) {
+    a.addEventListener('click', function () { sidebar.classList.remove('open'); });
+  });
+
+  // Components search & filter
+  var search = document.getElementById('compSearch');
+  var chips = Array.prototype.slice.call(document.querySelectorAll('.chip'));
+  var cards = Array.prototype.slice.call(document.querySelectorAll('#compGrid .comp'));
+  var count = document.getElementById('compCount');
+  var empty = document.getElementById('compEmpty');
+  var current = 'all';
+  function apply() {
+    var q = search.value.trim().toLowerCase();
+    var shown = 0;
+    cards.forEach(function (c) {
+      var okCat = current === 'all' || c.getAttribute('data-cat') === current;
+      var okText = !q || c.textContent.toLowerCase().indexOf(q) !== -1;
+      var show = okCat && okText;
+      c.style.display = show ? '' : 'none';
+      if (show) shown++;
+    });
+    count.textContent = shown + ' / ' + cards.length;
+    empty.style.display = shown === 0 ? 'block' : 'none';
+  }
+  search.addEventListener('input', apply);
+  chips.forEach(function (ch) {
+    ch.addEventListener('click', function () {
+      chips.forEach(function (x) { x.classList.remove('on'); });
+      ch.classList.add('on');
+      current = ch.getAttribute('data-filter');
+      apply();
+    });
+  });
+  apply();
+})();
+<\/script>
+</body>
+</html>

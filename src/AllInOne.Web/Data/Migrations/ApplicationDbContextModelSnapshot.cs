@@ -86,6 +86,9 @@ namespace AllInOne.Web.Migrations
                     b.Property<Guid?>("LinkedTaskId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("ParentMessageId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("SenderId")
                         .IsRequired()
                         .HasMaxLength(450)
@@ -94,6 +97,8 @@ namespace AllInOne.Web.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ConversationKey");
+
+                    b.HasIndex("ParentMessageId", "CreatedAt");
 
                     b.ToTable("ChatMessages");
                 });
@@ -158,6 +163,33 @@ namespace AllInOne.Web.Migrations
                         .IsUnique();
 
                     b.ToTable("ChatReactions");
+                });
+
+            modelBuilder.Entity("AllInOne.Domain.ChatReadState", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ConversationKey")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<DateTime>("LastReadAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "ConversationKey")
+                        .IsUnique();
+
+                    b.ToTable("ChatReadStates");
                 });
 
             modelBuilder.Entity("AllInOne.Domain.ChatStar", b =>
@@ -608,6 +640,16 @@ namespace AllInOne.Web.Migrations
                         .IsRequired();
 
                     b.Navigation("Message");
+                });
+
+            modelBuilder.Entity("AllInOne.Domain.ChatMessage", b =>
+                {
+                    b.HasOne("AllInOne.Domain.ChatMessage", "ParentMessage")
+                        .WithMany()
+                        .HasForeignKey("ParentMessageId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("ParentMessage");
                 });
 
             modelBuilder.Entity("AllInOne.Domain.ChatPin", b =>

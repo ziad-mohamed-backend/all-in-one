@@ -6,6 +6,7 @@ namespace AllInOne.Desktop;
 public partial class MainWindow : Window
 {
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(4) };
+    private bool _permissionsBound;
     private DesktopSettings _settings = DesktopSettings.Load();
 
     public MainWindow()
@@ -43,12 +44,35 @@ public partial class MainWindow : Window
         try
         {
             await Browser.EnsureCoreWebView2Async();
+            if (!_permissionsBound)
+            {
+                _permissionsBound = true;
+                Browser.CoreWebView2.PermissionRequested += OnPermissionRequested;
+            }
+
             Browser.CoreWebView2.Navigate(_settings.ServerUrl);
             StatusPanel.Visibility = Visibility.Collapsed;
         }
         catch (Exception ex)
         {
             ShowStatus($"The desktop window could not start. {ex.Message}", canRetry: true);
+        }
+    }
+
+    // Audio and video clips need the microphone and camera; allow them only for the office server.
+    private void OnPermissionRequested(object? sender, Microsoft.Web.WebView2.Core.CoreWebView2PermissionRequestedEventArgs e)
+    {
+        if (e.PermissionKind is not (Microsoft.Web.WebView2.Core.CoreWebView2PermissionKind.Microphone or Microsoft.Web.WebView2.Core.CoreWebView2PermissionKind.Camera))
+        {
+            return;
+        }
+
+        if (Uri.TryCreate(e.Uri, UriKind.Absolute, out var requested) &&
+            Uri.TryCreate(_settings.ServerUrl, UriKind.Absolute, out var server) &&
+            string.Equals(requested.Host, server.Host, StringComparison.OrdinalIgnoreCase) &&
+            requested.Port == server.Port)
+        {
+            e.State = Microsoft.Web.WebView2.Core.CoreWebView2PermissionState.Allow;
         }
     }
 

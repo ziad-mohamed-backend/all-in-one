@@ -3,37 +3,76 @@
 @inject IServiceScopeFactory ScopeFactory
 @inject AuthenticationStateProvider AuthState
 @inject NavigationManager Navigation
+@inject TaskBoardNotifier TaskChanges
 @implements IDisposable
 
 <PageTitle>Tasks</PageTitle>
 
-<div class="tasks-page">
-    <div class="cu-viewbar">
-        <div class="cu-views">
-            <button type="button" class="cu-view @(_listView ? null : "active")" @onclick="() => _listView = false">Board</button>
-            <button type="button" class="cu-view @(_listView ? "active" : null)" @onclick="() => _listView = true">List</button>
+<div class="tasks-page tk-page">
+    <div class="cu-viewbar tk-head">
+        <div class="tk-head-left">
+            <div class="cu-views tk-views" role="tablist" aria-label="Task views">
+                <button type="button" role="tab" aria-selected="@(!_listView)" class="cu-view tk-view @(_listView ? null : "active")" @onclick="() => _listView = false">
+                    <Icon Name="board" Size="16" />
+                    <span>Board</span>
+                </button>
+                <button type="button" role="tab" aria-selected="@_listView" class="cu-view tk-view @(_listView ? "active" : null)" @onclick="() => _listView = true">
+                    <Icon Name="list-ul" Size="16" />
+                    <span>List</span>
+                </button>
+            </div>
+            <span class="tk-total" title="Tasks matching the current filters">@VisibleCards.Count @(VisibleCards.Count == 1 ? "task" : "tasks")</span>
         </div>
-        <div class="tasks-actions">
+        <div class="tasks-actions tk-head-actions">
             @if (_canManage)
             {
-                <button type="button" class="cu-action" @onclick="() => _showProjectForm = !_showProjectForm">New List</button>
-                <button type="button" class="cu-action cu-action-primary" @onclick="() => OpenCreate()">+ Task</button>
+                <button type="button" class="cu-action tk-btn" @onclick="() => _showProjectForm = !_showProjectForm">
+                    <Icon Name="plus" Size="14" />
+                    <span>New List</span>
+                </button>
+                <button type="button" class="cu-action cu-action-primary tk-btn tk-btn-primary" @onclick="() => OpenCreate()">
+                    <Icon Name="plus" Size="14" />
+                    <span>New Task</span>
+                </button>
             }
         </div>
     </div>
 
-    <div class="cu-toolbar">
-        <div class="cu-filters">
-            <FilterSelect Value="@_projectId" ValueChanged="OnProjectFilter" Options="@ProjectOptions" />
-            <FilterSelect Value="@_assigneeId" ValueChanged="OnAssigneeFilter" Options="@AssigneeOptions" />
-            <label class="filter-check">
-                <input type="checkbox" @bind="_mineOnly" @bind:after="OnMineChanged" />
-                Me
-            </label>
-            <label class="filter-check">
-                <input type="checkbox" @bind="_overdueOnly" @bind:after="ReloadAsync" />
-                Overdue
-            </label>
+    <div class="cu-toolbar tk-toolbar">
+        <label class="tk-search">
+            <Icon Name="search" Size="15" />
+            <input type="search" @bind="_search" @bind:event="oninput" placeholder="Search tasks..." aria-label="Search tasks" autocomplete="off" />
+            @if (!string.IsNullOrEmpty(_search))
+            {
+                <button type="button" class="tk-search-clear" title="Clear search" @onclick="() => _search = string.Empty"><Icon Name="close" Size="12" /></button>
+            }
+        </label>
+        <div class="cu-filters tk-filters">
+            <span class="tk-select @(_projectId.Length > 0 ? "is-active" : null)">
+                <FilterSelect Value="@_projectId" ValueChanged="OnProjectFilter" Options="@ProjectOptions" />
+            </span>
+            <span class="tk-select @(_assigneeId.Length > 0 ? "is-active" : null)">
+                <FilterSelect Value="@_assigneeId" ValueChanged="OnAssigneeFilter" Options="@AssigneeOptions" />
+            </span>
+            <span class="tk-select @(_priority.Length > 0 ? "is-active" : null)">
+                <FilterSelect Value="@_priority" ValueChanged="OnPriorityFilter" Options="@PriorityOptions" />
+            </span>
+            <span class="tk-sep" aria-hidden="true"></span>
+            <button type="button" class="tk-chip @(_mineOnly ? "is-active" : null)" aria-pressed="@_mineOnly" @onclick="ToggleMineAsync">
+                <Icon Name="user" Size="14" />
+                <span>Assigned to me</span>
+            </button>
+            <button type="button" class="tk-chip tk-chip-overdue @(_overdueOnly ? "is-active" : null)" aria-pressed="@_overdueOnly" @onclick="ToggleOverdueAsync">
+                <Icon Name="clock" Size="14" />
+                <span>Overdue</span>
+            </button>
+            @if (HasActiveFilters)
+            {
+                <button type="button" class="tk-clear" @onclick="ClearFiltersAsync">
+                    <Icon Name="close" Size="12" />
+                    <span>Clear filters</span>
+                </button>
+            }
         </div>
     </div>
 
@@ -66,27 +105,95 @@
 
     @if (_listView)
     {
-        <div class="task-list">
+        <div class="task-list tk-list">
+            <div class="tk-list-cols" aria-hidden="true">
+                <span>Name</span>
+                <span>List</span>
+                <span>Assignee</span>
+                <span>Due date</span>
+                <span>Priority</span>
+            </div>
             @foreach (var column in _columns)
             {
-                var group = _cards.Where(c => c.Status == column).ToList();
-                <section class="list-group">
-                    <h3>
-                        <span class="cu-status @StatusClass(column)">@TaskService.StatusLabel(column)</span>
-                        <span class="count">@group.Count</span>
-                    </h3>
-                    @foreach (var card in group)
-                    {
-                        <button type="button" class="list-row" @onclick="() => OpenTaskAsync(card.Id)">
-                            <strong>@card.Title</strong>
-                            <span>@(card.AssigneeName ?? "Unassigned")</span>
-                            <span class="flag @card.Priority.ToString().ToLowerInvariant()">@card.Priority</span>
-                            <span>@(card.DueDate?.ToString("dd MMM") ?? "—")</span>
+                var group = CardsIn(column);
+                var collapsed = _collapsedGroups.Contains(column);
+                <section class="list-group tk-group @StatusClass(column)">
+                    <h3 class="tk-group-head">
+                        <button type="button" class="tk-group-toggle" aria-expanded="@(!collapsed)" @onclick="() => ToggleGroup(column)">
+                            <Icon Name="@(collapsed ? "caret-right" : "caret-down")" Size="14" />
+                            <span class="cu-status @StatusClass(column)">@TaskService.StatusLabel(column)</span>
+                            <span class="count tk-count">@group.Count</span>
                         </button>
-                    }
-                    @if (_canManage)
+                        @if (_canManage)
+                        {
+                            <button type="button" class="tk-group-add" title="Add task" @onclick="() => StartQuickAdd(column)"><Icon Name="plus" Size="14" /></button>
+                        }
+                    </h3>
+                    @if (!collapsed)
                     {
-                        <button type="button" class="add-task-row" @onclick="() => OpenCreate(column)">+ Add Task</button>
+                        <div class="tk-group-rows">
+                            @foreach (var card in group)
+                            {
+                                <div class="list-row tk-row @(_selected?.Id == card.Id ? "selected" : null)" role="button" tabindex="0"
+                                     @onclick="() => OpenTaskAsync(card.Id)" @onkeydown="e => RowKeyAsync(e, card.Id)">
+                                    <span class="tk-row-name">
+                                        @if (CanMove(card))
+                                        {
+                                            <button type="button" class="tk-check @(card.Status == WorkTaskStatus.Done ? "is-done" : null)"
+                                                    title="@(card.Status == WorkTaskStatus.Done ? "Done" : "Mark as done")"
+                                                    @onclick="() => CompleteAsync(card)" @onclick:stopPropagation="true">
+                                                <Icon Name="check" Size="11" Stroke="2.2" />
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <span class="tk-dot @StatusClass(card.Status)"></span>
+                                        }
+                                        <strong>@card.Title</strong>
+                                        @if (!string.IsNullOrWhiteSpace(card.Description))
+                                        {
+                                            <span class="tk-desc" title="Has description"><Icon Name="list-ul" Size="13" /></span>
+                                        }
+                                    </span>
+                                    <span class="tk-list-chip" title="@card.ProjectName"><Icon Name="tasks" Size="12" />@card.ProjectName</span>
+                                    <span class="tk-assignee @(card.AssigneeName is null ? "unassigned" : null)">
+                                        @if (card.AssigneeName is null)
+                                        {
+                                            <span class="tk-avatar tk-avatar-empty" title="Unassigned"><Icon Name="user" Size="11" /></span>
+                                            <span>Unassigned</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="tk-avatar" title="@card.AssigneeName">@Initials(card.AssigneeName)</span>
+                                            <span>@card.AssigneeName</span>
+                                        }
+                                    </span>
+                                    <span class="tk-row-due">
+                                        @if (card.DueDate is DateTime rowDue)
+                                        {
+                                            <span class="tk-due @DueClass(card)" title="@($"Due {rowDue:dd MMM yyyy}")"><Icon Name="calendar" Size="12" />@DueLabel(rowDue)</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="tk-muted">—</span>
+                                        }
+                                    </span>
+                                    <span class="tk-priority @PriorityClass(card.Priority)"><Icon Name="flag" Size="13" />@card.Priority</span>
+                                </div>
+                            }
+                            @if (group.Count == 0 && _quickStatus != column)
+                            {
+                                <div class="tk-empty-row">No tasks</div>
+                            }
+                            @if (_quickStatus == column)
+                            {
+                                @QuickAddCard(column)
+                            }
+                            else if (_canManage)
+                            {
+                                <button type="button" class="add-task-row tk-add-row" @onclick="() => StartQuickAdd(column)"><Icon Name="plus" Size="13" /> Add Task</button>
+                            }
+                        </div>
                     }
                 </section>
             }
@@ -94,51 +201,93 @@
     }
     else
     {
-        <div class="task-board">
+        <div class="task-board tk-board">
             @foreach (var column in _columns)
             {
-                var group = _cards.Where(c => c.Status == column).ToList();
-                <section class="task-column" @ondragover:preventDefault @ondrop="() => DropAsync(column)">
-                    <header>
+                var group = CardsIn(column);
+                <section class="task-column tk-col @StatusClass(column) @(_dropTarget == column && _dragId is not null ? "is-drop-target" : null)"
+                         @ondragenter="() => _dropTarget = column"
+                         @ondragenter:preventDefault
+                         @ondragover="() => _dropTarget = column"
+                         @ondragover:preventDefault
+                         @ondragleave="e => OnDragLeave(e, column)"
+                         @ondrop="() => DropAsync(column)"
+                         @ondrop:preventDefault>
+                    <header class="tk-col-head">
                         <span class="cu-status @StatusClass(column)">@TaskService.StatusLabel(column)</span>
-                        <span class="count">@group.Count</span>
+                        <span class="count tk-count">@group.Count</span>
                         @if (_canManage)
                         {
-                            <button type="button" class="col-add" title="Add task" @onclick="() => StartQuickAdd(column)">+</button>
+                            <button type="button" class="col-add tk-col-add" title="Add task" @onclick="() => StartQuickAdd(column)"><Icon Name="plus" Size="15" /></button>
                         }
                     </header>
-                    <div class="task-column-body">
+                    <div class="task-column-body tk-col-body">
                         @foreach (var card in group)
                         {
-                            <button type="button"
-                                    class="task-card @(card.Overdue ? "overdue" : null) @(_selected?.Id == card.Id ? "selected" : null)"
-                                    draggable="true"
-                                    @ondragstart="() => _dragId = card.Id"
-                                    @onclick="() => OpenTaskAsync(card.Id)">
-                                <strong>@card.Title</strong>
-                                <div class="task-card-foot">
-                                    <span class="assignee-chip">
-                                        <span class="avatar sm">@Initials(card.AssigneeName ?? "U")</span>
-                                        @(card.AssigneeName ?? "Unassigned")
-                                    </span>
-                                    <span class="flag @card.Priority.ToString().ToLowerInvariant()">@card.Priority</span>
+                            <article class="task-card tk-card @(card.Overdue ? "overdue" : null) @(_selected?.Id == card.Id ? "selected" : null) @(_dragId == card.Id ? "is-dragging" : null)"
+                                     role="button"
+                                     tabindex="0"
+                                     draggable="@(CanMove(card) ? "true" : "false")"
+                                     @ondragstart="() => OnDragStart(card)"
+                                     @ondragend="OnDragEnd"
+                                     @onclick="() => OpenTaskAsync(card.Id)"
+                                     @onkeydown="e => RowKeyAsync(e, card.Id)">
+                                <div class="tk-card-top">
+                                    <span class="tk-list-chip" title="@card.ProjectName"><Icon Name="hash" Size="11" />@card.ProjectName</span>
+                                    @if (card.Status == WorkTaskStatus.Done)
+                                    {
+                                        <span class="tk-check is-done" title="Done"><Icon Name="check" Size="11" Stroke="2.2" /></span>
+                                    }
+                                    else if (CanMove(card))
+                                    {
+                                        <button type="button" class="tk-check" title="Mark as done"
+                                                @onclick="() => CompleteAsync(card)" @onclick:stopPropagation="true">
+                                            <Icon Name="check" Size="11" Stroke="2.2" />
+                                        </button>
+                                    }
                                 </div>
-                                @if (card.DueDate is DateTime due)
-                                {
-                                    <span class="task-due @(card.Overdue ? "overdue" : null)">@due.ToString("dd MMM")</span>
-                                }
-                            </button>
+                                <strong class="tk-card-title">@card.Title</strong>
+                                <div class="task-card-foot tk-card-foot">
+                                    @if (card.AssigneeName is null)
+                                    {
+                                        <span class="tk-assignee unassigned" title="Unassigned">
+                                            <span class="tk-avatar tk-avatar-empty"><Icon Name="user" Size="11" /></span>
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="tk-assignee" title="@card.AssigneeName">
+                                            <span class="tk-avatar">@Initials(card.AssigneeName)</span>
+                                            <span class="tk-assignee-name">@ShortName(card.AssigneeName)</span>
+                                        </span>
+                                    }
+                                    <span class="tk-card-meta">
+                                        @if (!string.IsNullOrWhiteSpace(card.Description))
+                                        {
+                                            <span class="tk-desc" title="Has description"><Icon Name="list-ul" Size="13" /></span>
+                                        }
+                                        @if (card.DueDate is DateTime due)
+                                        {
+                                            <span class="tk-due @DueClass(card)" title="@($"Due {due:dd MMM yyyy}")"><Icon Name="calendar" Size="12" />@DueLabel(due)</span>
+                                        }
+                                        <span class="tk-priority @PriorityClass(card.Priority)" title="@($"{card.Priority} priority")"><Icon Name="flag" Size="12" />@card.Priority</span>
+                                    </span>
+                                </div>
+                            </article>
+                        }
+
+                        @if (group.Count == 0 && _quickStatus != column)
+                        {
+                            <div class="tk-col-empty">@(HasActiveFilters ? "No matching tasks" : "Drop tasks here")</div>
                         }
 
                         @if (_quickStatus == column)
                         {
-                            <div class="quick-add">
-                                <input @bind="_quickTitle" @bind:event="oninput" @onkeydown="QuickAddKey" placeholder="Task Name" />
-                            </div>
+                            @QuickAddCard(column)
                         }
                         else if (_canManage)
                         {
-                            <button type="button" class="add-task-row" @onclick="() => StartQuickAdd(column)">+ Add Task</button>
+                            <button type="button" class="add-task-row tk-add-row" @onclick="() => StartQuickAdd(column)"><Icon Name="plus" Size="13" /> Add Task</button>
                         }
                     </div>
                 </section>
@@ -230,6 +379,7 @@
     private TaskUpsertModel _form = new();
     private Guid? _editingId;
     private Guid? _dragId;
+    private WorkTaskStatus? _dropTarget;
     private string _userId = "";
     private bool _canManage;
     private bool _mineOnly;
@@ -237,6 +387,9 @@
     private bool _listView;
     private string _projectId = "";
     private string _assigneeId = "";
+    private string _priority = "";
+    private string _search = "";
+    private readonly HashSet<WorkTaskStatus> _collapsedGroups = [];
     private string _comment = "";
     private string _projectName = "";
     private string _projectDescription = "";
@@ -249,6 +402,11 @@
 
     private bool _canEditSelected =>
         _selected is not null && (_canManage || string.Equals(_selected.AssigneeId, _userId, StringComparison.Ordinal));
+
+    private List<TaskCardDto> VisibleCards => _cards.Where(MatchesLocalFilters).ToList();
+
+    private bool HasActiveFilters =>
+        !string.IsNullOrWhiteSpace(_search) || _projectId.Length > 0 || _assigneeId.Length > 0 || _priority.Length > 0 || _mineOnly || _overdueOnly;
 
     [SupplyParameterFromQuery(Name = "view")]
     public string? View { get; set; }
@@ -264,6 +422,18 @@
 
     [SupplyParameterFromQuery(Name = "assignee")]
     public string? Assignee { get; set; }
+
+    private RenderFragment QuickAddCard(WorkTaskStatus column) => __builder =>
+    {
+        <div class="quick-add tk-quick">
+            <input @bind="_quickTitle" @bind:event="oninput" @onkeydown="QuickAddKey" placeholder="Task name, Enter to save" autofocus aria-label="New task name" />
+            <div class="tk-quick-actions">
+                <span class="tk-quick-hint">Enter to save · Esc to cancel</span>
+                <button type="button" class="tk-quick-cancel" @onclick="CancelQuickAdd">Cancel</button>
+                <button type="button" class="tk-quick-save" disabled="@string.IsNullOrWhiteSpace(_quickTitle)" @onclick="SaveQuickAddAsync">Save</button>
+            </div>
+        </div>
+    };
 
     protected override async Task OnInitializedAsync()
     {
@@ -345,11 +515,35 @@
         OverdueOnly = _overdueOnly
     };
 
+    private bool MatchesLocalFilters(TaskCardDto card)
+    {
+        if (_priority.Length > 0 && !string.Equals(card.Priority.ToString(), _priority, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var term = _search.Trim();
+        if (term.Length == 0)
+        {
+            return true;
+        }
+
+        return card.Title.Contains(term, StringComparison.OrdinalIgnoreCase)
+            || card.Description.Contains(term, StringComparison.OrdinalIgnoreCase)
+            || card.Labels.Contains(term, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private List<TaskCardDto> CardsIn(WorkTaskStatus status) =>
+        _cards.Where(c => c.Status == status && MatchesLocalFilters(c)).ToList();
+
     private IReadOnlyList<FilterSelect.FilterOption> ProjectOptions =>
         [new("", "All lists"), .._projects.Select(p => new FilterSelect.FilterOption(p.Id.ToString(), p.Name))];
 
     private IReadOnlyList<FilterSelect.FilterOption> AssigneeOptions =>
         [new("", "Everyone"), .._people.Select(p => new FilterSelect.FilterOption(p.Id, p.Name))];
+
+    private static IReadOnlyList<FilterSelect.FilterOption> PriorityOptions =>
+        [new("", "Any priority"), ..Enum.GetValues<WorkTaskPriority>().Select(p => new FilterSelect.FilterOption(p.ToString(), p.ToString()))];
 
     private async Task OnProjectFilter(string value)
     {
@@ -361,6 +555,43 @@
     {
         _assigneeId = value;
         await OnAssigneeChanged();
+    }
+
+    private Task OnPriorityFilter(string value)
+    {
+        _priority = value;
+        return Task.CompletedTask;
+    }
+
+    private async Task ToggleMineAsync()
+    {
+        _mineOnly = !_mineOnly;
+        await OnMineChanged();
+    }
+
+    private async Task ToggleOverdueAsync()
+    {
+        _overdueOnly = !_overdueOnly;
+        await ReloadAsync();
+    }
+
+    private async Task ClearFiltersAsync()
+    {
+        _search = "";
+        _priority = "";
+        _projectId = "";
+        _assigneeId = "";
+        _mineOnly = false;
+        _overdueOnly = false;
+        await ReloadAsync();
+    }
+
+    private void ToggleGroup(WorkTaskStatus status)
+    {
+        if (!_collapsedGroups.Add(status))
+        {
+            _collapsedGroups.Remove(status);
+        }
     }
 
     private async Task OnMineChanged()
@@ -399,7 +630,18 @@
         _comment = "";
     }
 
+    private async Task RowKeyAsync(KeyboardEventArgs args, Guid id)
+    {
+        if (args.Key is "Enter" or " ")
+        {
+            await OpenTaskAsync(id);
+        }
+    }
+
     private void CloseTask() => _selected = null;
+
+    private bool CanMove(TaskCardDto card) =>
+        _canManage || string.Equals(card.AssigneeId, _userId, StringComparison.Ordinal);
 
     private void OpenCreate(WorkTaskStatus status = WorkTaskStatus.ToDo)
     {
@@ -429,17 +671,32 @@
     {
         _quickStatus = status;
         _quickTitle = "";
+        _collapsedGroups.Remove(status);
+    }
+
+    private void CancelQuickAdd()
+    {
+        _quickStatus = null;
+        _quickTitle = "";
     }
 
     private async Task QuickAddKey(KeyboardEventArgs args)
     {
         if (args.Key == "Escape")
         {
-            _quickStatus = null;
+            CancelQuickAdd();
             return;
         }
 
-        if (args.Key != "Enter" || string.IsNullOrWhiteSpace(_quickTitle) || _quickStatus is null)
+        if (args.Key == "Enter")
+        {
+            await SaveQuickAddAsync();
+        }
+    }
+
+    private async Task SaveQuickAddAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_quickTitle) || _quickStatus is null)
         {
             return;
         }
@@ -449,17 +706,17 @@
         {
             await using var scope = ScopeFactory.CreateAsyncScope();
             var tasks = scope.ServiceProvider.GetRequiredService<ITaskService>();
-            var created = await tasks.CreateTaskAsync(new TaskUpsertModel
+            await tasks.CreateTaskAsync(new TaskUpsertModel
             {
                 ProjectId = Guid.TryParse(_projectId, out var projectId) ? projectId : _projects.FirstOrDefault()?.Id ?? Guid.Empty,
-                Title = _quickTitle,
+                Title = _quickTitle.Trim(),
                 Status = _quickStatus.Value,
                 AssigneeId = string.IsNullOrWhiteSpace(_assigneeId) ? null : _assigneeId
             }, _userId, _canManage);
             _quickTitle = "";
             _quickStatus = null;
             await ReloadAsync();
-            await OpenTaskAsync(created);
+            TaskChanges.NotifyChanged();
         }
         catch (Exception ex)
         {
@@ -467,21 +724,65 @@
         }
     }
 
+    private void OnDragStart(TaskCardDto card)
+    {
+        _dragId = card.Id;
+        _dropTarget = null;
+    }
+
+    private void OnDragEnd()
+    {
+        _dragId = null;
+        _dropTarget = null;
+    }
+
+    private void OnDragLeave(DragEventArgs args, WorkTaskStatus column)
+    {
+        if (_dropTarget == column)
+        {
+            _dropTarget = null;
+        }
+    }
+
     private async Task DropAsync(WorkTaskStatus status)
     {
-        if (_dragId is not Guid id)
+        var id = _dragId;
+        _dragId = null;
+        _dropTarget = null;
+        if (id is not Guid taskId)
         {
             return;
         }
 
+        var card = _cards.FirstOrDefault(c => c.Id == taskId);
+        if (card is not null && card.Status == status)
+        {
+            return;
+        }
+
+        await MoveAsync(taskId, status);
+    }
+
+    private async Task CompleteAsync(TaskCardDto card)
+    {
+        if (card.Status == WorkTaskStatus.Done)
+        {
+            return;
+        }
+
+        await MoveAsync(card.Id, WorkTaskStatus.Done);
+    }
+
+    private async Task MoveAsync(Guid taskId, WorkTaskStatus status)
+    {
         _error = null;
         try
         {
             await using var scope = ScopeFactory.CreateAsyncScope();
             var tasks = scope.ServiceProvider.GetRequiredService<ITaskService>();
-            await tasks.MoveTaskAsync(id, status, _userId, _canManage);
-            _dragId = null;
+            await tasks.MoveTaskAsync(taskId, status, _userId, _canManage);
             await ReloadAsync();
+            TaskChanges.NotifyChanged();
         }
         catch (Exception ex)
         {
@@ -537,6 +838,7 @@
 
             CloseForm();
             await ReloadAsync();
+            TaskChanges.NotifyChanged();
         }
         catch (Exception ex)
         {
@@ -557,6 +859,7 @@
             _showProjectForm = false;
             _projectId = project.Id.ToString();
             await ReloadAsync();
+            TaskChanges.NotifyChanged();
         }
         catch (Exception ex)
         {
@@ -571,18 +874,7 @@
             return;
         }
 
-        _error = null;
-        try
-        {
-            await using var scope = ScopeFactory.CreateAsyncScope();
-            var tasks = scope.ServiceProvider.GetRequiredService<ITaskService>();
-            await tasks.MoveTaskAsync(_selected.Id, status, _userId, _canManage);
-            await ReloadAsync();
-        }
-        catch (Exception ex)
-        {
-            _error = ex.Message;
-        }
+        await MoveAsync(_selected.Id, status);
     }
 
     private async Task AddCommentAsync()
@@ -637,6 +929,45 @@
         WorkTaskStatus.Done => "done",
         _ => "todo"
     };
+
+    private static string PriorityClass(WorkTaskPriority priority) => priority.ToString().ToLowerInvariant();
+
+    private static string DueClass(TaskCardDto card)
+    {
+        if (card.Status == WorkTaskStatus.Done || card.DueDate is not DateTime due)
+        {
+            return "";
+        }
+
+        if (card.Overdue)
+        {
+            return "is-overdue";
+        }
+
+        return due.Date == DateTime.UtcNow.Date ? "is-today" : "";
+    }
+
+    private static string DueLabel(DateTime due)
+    {
+        var today = DateTime.UtcNow.Date;
+        if (due.Date == today)
+        {
+            return "Today";
+        }
+
+        if (due.Date == today.AddDays(1))
+        {
+            return "Tomorrow";
+        }
+
+        return due.Year == today.Year ? due.ToString("d MMM") : due.ToString("d MMM yyyy");
+    }
+
+    private static string ShortName(string name)
+    {
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length == 0 ? name : parts[0];
+    }
 
     private static string Initials(string name)
     {

@@ -4,500 +4,594 @@
 @inject AuthenticationStateProvider AuthState
 @inject ChatBroadcaster Broadcaster
 @inject PresenceTracker Presence
+@inject UnreadTracker Unread
+@inject NavigationManager Navigation
 @inject IJSRuntime JS
 @implements IDisposable
 
-<PageTitle>Chat</PageTitle>
+<PageTitle>@(IsDm ? _dmName : "#" + _channelName) - @ProductInfo.Name</PageTitle>
 
-<div class="chat-workspace">
-    <section class="slack-chat">
-        <header class="slack-head">
-            <div class="slack-head-main">
-                @if (IsDm)
-                {
-                    <span class="presence-avatar">
-                        <span class="avatar">@Initials(_dmName)</span>
-                        <span class="presence @(_dmOnline ? "online" : "offline")"></span>
-                    </span>
-                }
-                else
-                {
-                    <span class="hash-lg">#</span>
-                }
-                <div>
-                    <strong>@(IsDm ? _dmName : "general")</strong>
+<div class="sk-chat @(_panel is null ? null : "has-panel")" @onclick="CloseFloating">
+    <section class="sk-conv">
+        <header class="sk-chead">
+            <div class="sk-chead-left">
+                <button type="button" class="sk-chead-title" title="View details" @onclick='() => TogglePanel("details")'>
                     @if (IsDm)
                     {
-                        <span class="presence-label">@(_dmOnline ? "Active" : "Offline")</span>
+                        <span class="sk-av sk-av--24" style="background:@SlackText.AvatarColor(_dmUser?.Id)">@SlackText.Initials(_dmName)<i class="sk-dot @(_dmOnline ? "on" : "off")"></i></span>
                     }
-                </div>
-                <button type="button" class="star-btn @(_starred ? "on" : null)" title="@(_starred ? "Unstar conversation" : "Star conversation")" @onclick="ToggleStarAsync">
-                    <svg viewBox="0 0 20 20"><path d="m10 3.4 1.8 3.7 4.1.6-3 2.9.7 4.1L10 13.2 6.4 14.7l.7-4.1-3-2.9 4.1-.6L10 3.4Z" fill="@(_starred ? "currentColor" : "none")" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+                    else
+                    {
+                        <Icon Name="hash" Size="18" Stroke="2" />
+                    }
+                    <span>@(IsDm ? _dmName : _channelName)</span>
+                    <Icon Name="chevron-down" Size="14" Stroke="2" />
                 </button>
+                <button type="button" class="sk-iconbtn sk-star @(_starred ? "on" : null)" title="@(_starred ? "Remove from Starred" : "Star conversation")" @onclick="ToggleStarAsync">
+                    <Icon Name="@(_starred ? "star-fill" : "star")" Size="16" />
+                </button>
+                @if (!string.IsNullOrWhiteSpace(Topic))
+                {
+                    <span class="sk-chead-topic" title="@Topic">@Topic</span>
+                }
             </div>
-            <div class="slack-head-actions">
+            <div class="sk-chead-right">
+                @if (_showSearch)
+                {
+                    <label class="sk-csearch">
+                        <Icon Name="search" Size="14" />
+                        <input id="sk-conv-search" @bind="_search" @bind:event="oninput" placeholder="@($"Search in {(IsDm ? _dmName : "#" + _channelName)}")" @onkeydown="OnSearchKey" />
+                        <button type="button" title="Close search" @onclick="CloseSearch"><Icon Name="close" Size="12" /></button>
+                    </label>
+                }
+                <button type="button" class="sk-members" title="View all members" @onclick='() => TogglePanel("details")'>
+                    <span class="sk-members-stack">
+                        @foreach (var m in Members.Take(3))
+                        {
+                            <span class="sk-av sk-av--20" style="background:@SlackText.AvatarColor(m.Id)">@SlackText.Initials(m.Name)</span>
+                        }
+                    </span>
+                    <span>@Members.Count</span>
+                </button>
                 @if (IsDm && _dmUser is not null)
                 {
-                    <button type="button" class="slack-head-btn" @onclick="() => _showTasks = true">
-                        Tasks · @_personTasks.Count(t => t.Status != WorkTaskStatus.Done)
+                    <button type="button" class="sk-hbtn @(_panel == "person" ? "on" : null)" title="@($"{_dmName}'s tasks")" @onclick='() => TogglePanel("person")'>
+                        <Icon Name="tasks" Size="16" />
+                        <span>Tasks</span>
+                        <em>@_personTasks.Count(t => t.Status != WorkTaskStatus.Done)</em>
                     </button>
                 }
-                <button type="button" class="slack-icon-btn @(_tab == "pins" ? "on" : null)" title="Pinned messages" aria-label="Pinned" @onclick="OpenPinsAsync">
-                    <svg viewBox="0 0 20 20"><path d="M8.2 3.8h3.6l.4 3.3 2.3 1.6v1.5H5.5V8.7l2.3-1.6.4-3.3Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M10 10.2V16" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
-                </button>
-                <button type="button" class="slack-icon-btn" title="Huddle" aria-label="Huddle">
-                    <svg viewBox="0 0 20 20"><path d="M4 8.5a3 3 0 0 1 3-3h1.2A2.8 2.8 0 0 1 11 8.2V9a2 2 0 0 1-2 2H8v1.5A2.5 2.5 0 0 1 5.5 15H5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M16 11.5a3 3 0 0 1-3 3h-1.2A2.8 2.8 0 0 1 9 11.8V11a2 2 0 0 1 2-2h1V7.5A2.5 2.5 0 0 1 14.5 5H15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-                </button>
-                <button type="button" class="slack-icon-btn" title="Notifications" aria-label="Notifications">
-                    <svg viewBox="0 0 20 20"><path d="M10 3.5a4.5 4.5 0 0 1 4.5 4.5v2.2l1.2 2.3H4.3l1.2-2.3V8A4.5 4.5 0 0 1 10 3.5Z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8.2 15.2a1.8 1.8 0 0 0 3.6 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-                </button>
-                <button type="button" class="slack-icon-btn" title="Search in conversation" aria-label="Search">
-                    <svg viewBox="0 0 20 20"><circle cx="9" cy="9" r="4.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m12.5 12.5 3.2 3.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-                </button>
-                <button type="button" class="slack-icon-btn" title="More" aria-label="More">
-                    <svg viewBox="0 0 20 20"><circle cx="5" cy="10" r="1.3" fill="currentColor"/><circle cx="10" cy="10" r="1.3" fill="currentColor"/><circle cx="15" cy="10" r="1.3" fill="currentColor"/></svg>
-                </button>
+                <button type="button" class="sk-iconbtn @(_showSearch ? "on" : null)" title="Search in conversation" @onclick="OpenSearchAsync"><Icon Name="search" Size="18" /></button>
+                <button type="button" class="sk-iconbtn @(_panel == "details" ? "on" : null)" title="Conversation details" @onclick='() => TogglePanel("details")'><Icon Name="more-v" Size="18" /></button>
             </div>
         </header>
-        <div class="slack-tabs">
-            <button type="button" class="@(_tab == "messages" ? "active" : null)" @onclick='() => _tab = "messages"'>
-                <svg viewBox="0 0 20 20"><path d="M4 5.5h12v8H8l-4 3v-11Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
-                Messages
+
+        <nav class="sk-ctabs">
+            <button type="button" class="on"><Icon Name="thread" Size="16" /> Messages</button>
+            <button type="button" class="@(_panel == "files" ? "sel" : null)" @onclick="OpenFilesAsync"><Icon Name="file" Size="16" /> Files</button>
+            <button type="button" class="@(_panel == "pins" ? "sel" : null)" @onclick="OpenPinsAsync">
+                <Icon Name="pin" Size="16" /> Pins
+                @if (_pinned.Count > 0)
+                {
+                    <em>@_pinned.Count</em>
+                }
             </button>
-            <button type="button" class="@(_tab == "files" ? "active" : null)" @onclick="OpenFilesAsync">
-                <svg viewBox="0 0 20 20"><path d="M6 4.5h5l3 3V15.5H6V4.5Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M11 4.5V8h3" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
-                Files & links
-            </button>
-            <button type="button" class="@(_tab == "pins" ? "active" : null)" @onclick="OpenPinsAsync">
-                <svg viewBox="0 0 20 20"><path d="M8.2 3.8h3.6l.4 3.3 2.3 1.6v1.5H5.5V8.7l2.3-1.6.4-3.3Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M10 10.2V16" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
-                Pins
-            </button>
-            @if (IsDm)
+            @if (IsDm && _dmUser is not null)
             {
-                <button type="button" @onclick="() => _showTasks = true">Tasks</button>
+                <button type="button" class="@(_panel == "person" ? "sel" : null)" @onclick='() => TogglePanel("person")'><Icon Name="board" Size="16" /> Tasks</button>
+            }
+        </nav>
+
+        @if (_pinned.Count > 0)
+        {
+            <div class="sk-pinbar">
+                <button type="button" @onclick="OpenPinsAsync">
+                    <Icon Name="pin" Size="14" />
+                    <span>@_pinned.Count pinned</span>
+                    <span class="sk-pinbar-preview">@SlackText.Plain(PinPreview(_pinned[0]))</span>
+                </button>
+            </div>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(_search))
+        {
+            <div class="sk-searchbar">
+                <strong>@VisibleMessages.Count()</strong> result@(VisibleMessages.Count() == 1 ? "" : "s") for “@_search”
+                <button type="button" class="sk-link-btn" @onclick="CloseSearch">Clear</button>
+            </div>
+        }
+
+        <div class="sk-stream" @ref="_messagesEl">
+            @if (!_ready)
+            {
+                <div class="sk-loading"><span></span><span></span><span></span></div>
+            }
+            else if (string.IsNullOrWhiteSpace(_search))
+            {
+                <div class="sk-intro">
+                    @if (IsDm)
+                    {
+                        <span class="sk-av sk-av--72" style="background:@SlackText.AvatarColor(_dmUser?.Id)">@SlackText.Initials(_dmName)</span>
+                        <h1>@_dmName <i class="sk-dot @(_dmOnline ? "on" : "off")"></i></h1>
+                        <p>This conversation is just between <span class="sk-mention">@@@_dmName</span> and you. Check out their profile to learn more about them.</p>
+                        <button type="button" class="sk-btn" @onclick='() => TogglePanel("details")'>View Profile</button>
+                    }
+                    else
+                    {
+                        <h1><Icon Name="hash" Size="26" Stroke="2" /> @_channelName</h1>
+                        <p>This is the very beginning of the <span class="sk-chan">#@_channelName</span> channel. @(string.IsNullOrWhiteSpace(_channelDescription) ? "" : _channelDescription)</p>
+                        <button type="button" class="sk-btn" @onclick='() => TogglePanel("details")'><Icon Name="people" Size="16" /> Add people</button>
+                    }
+                </div>
+            }
+
+            @{
+                DateTime? lastDay = null;
+                ChatMessageDto? prev = null;
+            }
+            @foreach (var message in VisibleMessages)
+            {
+                var local = message.CreatedAt.ToLocalTime();
+                var day = local.Date;
+                var compact = prev is not null && lastDay == day && prev.SenderId == message.SenderId &&
+                              (message.CreatedAt - prev.CreatedAt) < TimeSpan.FromMinutes(5) && !message.IsPinned;
+                if (lastDay != day)
+                {
+                    <div class="sk-day"><span>@DayLabel(day) <Icon Name="chevron-down" Size="12" Stroke="2" /></span></div>
+                }
+                RenderMessage(__builder, message, compact, false);
+                lastDay = day;
+                prev = message;
             }
         </div>
 
-        @if (_tab == "pins")
+        @if (_reactMessageId is not null && !_reactInThread)
         {
-            <div class="slack-files">
-                @if (_pinned.Count == 0)
-                {
-                    <div class="files-empty">
-                        <strong>Pinned messages</strong>
-                        <p>Pin a message from the hover menu to keep it here.</p>
-                    </div>
-                }
-                else
-                {
-                    @foreach (var pin in _pinned)
-                    {
-                        <article class="pin-card">
-                            <header>
-                                <strong>@pin.SenderName</strong>
-                                <span>@pin.CreatedAt.ToLocalTime().ToString("MMM d, h:mm tt")</span>
-                            </header>
-                            <p>@PinPreview(pin)</p>
-                            <button type="button" class="link-button" @onclick="() => TogglePinAsync(pin.Id)">Unpin</button>
-                        </article>
-                    }
-                }
-            </div>
-        }
-        else if (_tab == "files")
-        {
-            <div class="slack-files">
-                @if (_files.Count == 0)
-                {
-                    <div class="files-empty">
-                        <strong>Files & links</strong>
-                        <p>Images, videos, audio clips, and documents shared in this conversation show up here.</p>
-                    </div>
-                }
-                else
-                {
-                    <div class="files-grid">
-                        @foreach (var file in _files)
-                        {
-                            <a class="file-card" href="@($"chat/attachments/{file.Id}")" target="_blank">
-                                <span class="file-preview">
-                                    @if (file.Kind == "image")
-                                    {
-                                        <img src="@($"chat/attachments/{file.Id}")" alt="@file.FileName" />
-                                    }
-                                    else
-                                    {
-                                        <span class="file-kind">@file.Kind</span>
-                                    }
-                                </span>
-                                <span class="file-meta">
-                                    <strong>@file.FileName</strong>
-                                    <small>@file.SenderName · @file.CreatedAt.ToLocalTime().ToString("MMM d, h:mm tt") · @FormatSize(file.Size)</small>
-                                </span>
-                            </a>
-                        }
-                    </div>
-                }
-            </div>
-        }
-        else
-        {
-            <div class="slack-messages" @ref="_messagesEl">
-                <div class="slack-intro">
-                    <div class="slack-intro-mark">@(IsDm ? Initials(_dmName) : "#")</div>
-                    <h1>@(IsDm ? _dmName : "# general")</h1>
-                    <p>
-                        @(IsDm
-                            ? $"This is the beginning of your direct message history with {_dmName}."
-                            : "This is the very beginning of the #general channel.")
-                    </p>
-                </div>
-
-                @{
-                    DateTime? lastDay = null;
-                    string? lastSender = null;
-                }
-                @for (var i = 0; i < _messages.Count; i++)
-                {
-                    var message = _messages[i];
-                    var local = message.CreatedAt.ToLocalTime();
-                    var day = local.Date;
-                    var compact = lastDay == day && lastSender == message.SenderId;
-                    if (lastDay != day)
-                    {
-                        <div class="day-divider"><span>@DayLabel(day) <i>▾</i></span></div>
-                        compact = false;
-                    }
-
-                    <article class="chat-message @(compact ? "compact" : null) @(message.IsPinned ? "pinned" : null)">
-                        @if (compact)
-                        {
-                            <span class="hover-time">@local.ToString("h:mm")</span>
-                        }
-                        else
-                        {
-                            <span class="avatar msg-avatar">@Initials(message.SenderName)</span>
-                        }
-                        <div class="chat-message-body">
-                            @if (message.IsPinned)
-                            {
-                                <div class="pin-label">Pinned</div>
-                            }
-                            @if (!compact)
-                            {
-                                <header>
-                                    <strong>@message.SenderName</strong>
-                                    <span>@local.ToString("h:mm tt")</span>
-                                </header>
-                            }
-                            @if (!string.IsNullOrWhiteSpace(message.Body) && message.Body != "Shared a file.")
-                            {
-                                <p>
-                                    @foreach (var part in SplitMentions(message.Body))
-                                    {
-                                        if (part.IsMention)
-                                        {
-                                            <span class="mention">@part.Text</span>
-                                        }
-                                        else
-                                        {
-                                            @RenderFormatted(part.Text)
-                                        }
-                                    }
-                                </p>
-                            }
-                            @if (message.LinkedTaskId is Guid taskId)
-                            {
-                                <a class="chat-task-link" href="@($"tasks?id={taskId}")">@(message.LinkedTaskTitle ?? "Open task")</a>
-                            }
-                            @foreach (var file in message.Attachments)
-                            {
-                                @if (file.Kind == "audio")
-                                {
-                                    <div class="slack-audio">
-                                        <button type="button" class="slack-audio-play" title="Play audio clip" @onclick="() => ToggleClipAsync(file.Id)">
-                                            <svg class="icon-play" viewBox="0 0 20 20"><path d="M7 5.5v9l8-4.5-8-4.5Z" fill="currentColor"/></svg>
-                                            <svg class="icon-pause" viewBox="0 0 20 20"><rect x="6" y="5" width="2.6" height="10" rx="0.8" fill="currentColor"/><rect x="11.4" y="5" width="2.6" height="10" rx="0.8" fill="currentColor"/></svg>
-                                        </button>
-                                        <span class="slack-audio-wave" aria-hidden="true">
-                                            @foreach (var bar in AudioBars(file.Id))
-                                            {
-                                                <i style="height:@(bar)px"></i>
-                                            }
-                                        </span>
-                                        <span class="slack-audio-time">@ClipClock(file.Id)</span>
-                                        <audio id="@($"clip-{file.Id}")" class="clip-audio" preload="metadata" src="@($"chat/attachments/{file.Id}")"></audio>
-                                    </div>
-                                }
-                                else
-                                {
-                                    <div class="chat-file">
-                                        <div class="chat-file-name">@file.FileName</div>
-                                        @if (file.Kind == "image")
-                                        {
-                                            <a href="@($"chat/attachments/{file.Id}")" target="_blank">
-                                                <img src="@($"chat/attachments/{file.Id}")" alt="@file.FileName" />
-                                            </a>
-                                        }
-                                        else if (file.Kind == "video")
-                                        {
-                                            <video controls src="@($"chat/attachments/{file.Id}")"></video>
-                                        }
-                                        else
-                                        {
-                                            <a class="chat-task-link" href="@($"chat/attachments/{file.Id}")">Download</a>
-                                        }
-                                    </div>
-                                }
-                            }
-                            @if (message.Reactions.Count > 0)
-                            {
-                                <div class="reaction-row">
-                                    @foreach (var reaction in message.Reactions)
-                                    {
-                                        <button type="button" class="reaction-chip @(reaction.Mine ? "mine" : null)" @onclick="() => ToggleReactionAsync(message.Id, reaction.Emoji)">
-                                            <span>@reaction.Emoji</span>
-                                            <span>@reaction.Count</span>
-                                        </button>
-                                    }
-                                    <button type="button" class="reaction-add" title="Add reaction" @onclick="() => OpenReactionPicker(message.Id)">☺</button>
-                                </div>
-                            }
-                        </div>
-                        <div class="message-hover">
-                            <button type="button" title="React" @onclick="() => QuickReactAsync(message.Id)">👍</button>
-                            <button type="button" title="Add reaction" @onclick="() => OpenReactionPicker(message.Id)">☺</button>
-                            <button type="button" title="@(message.IsPinned ? "Unpin" : "Pin")" @onclick="() => TogglePinAsync(message.Id)">
-                                <svg viewBox="0 0 20 20"><path d="M8.2 3.8h3.6l.4 3.3 2.3 1.6v1.5H5.5V8.7l2.3-1.6.4-3.3Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M10 10.2V16" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
-                            </button>
-                        </div>
-                    </article>
-                    lastDay = day;
-                    lastSender = message.SenderId;
-                }
-            </div>
+            <EmojiPicker Class="sk-emoji--msg" OnPick="UseEmojiAsync" OnClose="CloseFloating" />
         }
 
         @if (!string.IsNullOrWhiteSpace(_error))
         {
-            <div class="alert alert-danger chat-error">@_error</div>
+            <div class="sk-alert">
+                <Icon Name="info" Size="16" />
+                <span>@_error</span>
+                <button type="button" class="sk-iconbtn sm" @onclick="() => _error = null"><Icon Name="close" Size="14" /></button>
+            </div>
         }
 
-        @if (_tab == "messages")
-        {
-            <div class="slack-composer">
-                <div class="composer-shell">
-                    @if (_showMentions)
-                    {
-                        var mentionIndex = 0;
-                        <div class="mention-menu">
-                            @foreach (var person in MentionMatches())
+        <div class="sk-composer-wrap">
+            <div class="sk-composer @(_canSend ? "ready" : null) @(_recording && _recordTarget == "main" ? "recording" : null)" @onclick:stopPropagation="true">
+                @if (_showMentions)
+                {
+                    var mentionIndex = 0;
+                    <div class="sk-mentions">
+                        <div class="sk-mentions-head">People</div>
+                        @foreach (var person in MentionMatches().Take(8))
+                        {
+                            var first = mentionIndex == 0;
+                            mentionIndex++;
+                            var personName = person.Name;
+                            <button type="button" class="@(first ? "on" : null)" @onclick="() => InsertMention(personName)">
+                                <span class="sk-av sk-av--20" style="background:@SlackText.AvatarColor(person.Id)">@SlackText.Initials(person.Name)<i class="sk-dot @(Presence.IsOnline(person.Id) ? "on" : "off")"></i></span>
+                                <strong>@person.Name</strong>
+                                <small>@person.Email</small>
+                            </button>
+                        }
+                    </div>
+                }
+                @if (_showEmoji && _reactMessageId is null)
+                {
+                    <EmojiPicker Class="sk-emoji--composer" OnPick="UseEmojiAsync" OnClose="CloseFloating" />
+                }
+                @if (_showFormat)
+                {
+                    <div class="sk-fmt">
+                        <button type="button" title="Bold (Ctrl+B)" @onclick='() => FormatAsync("bold")'><Icon Name="bold" Size="18" Stroke="1.3" /></button>
+                        <button type="button" title="Italic (Ctrl+I)" @onclick='() => FormatAsync("italic")'><Icon Name="italic" Size="18" /></button>
+                        <button type="button" title="Strikethrough (Ctrl+Shift+X)" @onclick='() => FormatAsync("strike")'><Icon Name="strike" Size="18" /></button>
+                        <span class="sk-fmt-sep"></span>
+                        <button type="button" title="Link (Ctrl+Shift+U)" @onclick='() => FormatAsync("link")'><Icon Name="link" Size="18" /></button>
+                        <span class="sk-fmt-sep"></span>
+                        <button type="button" title="Ordered list (Ctrl+Shift+7)" @onclick='() => FormatAsync("ol")'><Icon Name="list-ol" Size="18" /></button>
+                        <button type="button" title="Bulleted list (Ctrl+Shift+8)" @onclick='() => FormatAsync("ul")'><Icon Name="list-ul" Size="18" /></button>
+                        <span class="sk-fmt-sep"></span>
+                        <button type="button" title="Blockquote (Ctrl+Shift+9)" @onclick='() => FormatAsync("quote")'><Icon Name="quote" Size="18" /></button>
+                        <button type="button" title="Code (Ctrl+Shift+C)" @onclick='() => FormatAsync("code")'><Icon Name="code" Size="18" /></button>
+                        <button type="button" title="Code block (Ctrl+Alt+Shift+C)" @onclick='() => FormatAsync("codeblock")'><Icon Name="code-block" Size="18" /></button>
+                    </div>
+                }
+                <textarea id="sk-composer-input" rows="1"
+                          @ref="_composerEl"
+                          @bind="_draft"
+                          @bind:event="oninput"
+                          @bind:after="UpdateMentionState"
+                          @onkeydown="OnComposerKey"
+                          placeholder="@ComposerPlaceholder"></textarea>
+                @if (_pendingMedia.Count > 0 || _pendingClips.Count > 0)
+                {
+                    <div class="sk-pending">
+                        @foreach (var file in _pendingMedia)
+                        {
+                            var pending = file;
+                            <span class="sk-pending-file">
+                                <span class="sk-filecard-icon @FileTone(file.Name)"><Icon Name="@(file.ContentType.StartsWith("image") ? "image" : "file")" Size="18" /></span>
+                                <span><strong>@file.Name</strong><small>@FileType(file.Name) · @FormatSize(file.Size)</small></span>
+                                <button type="button" title="Remove" @onclick="() => RemoveMedia(pending)"><Icon Name="close" Size="12" Stroke="2" /></button>
+                            </span>
+                        }
+                        @foreach (var clip in _pendingClips)
+                        {
+                            var pendingClip = clip;
+                            RenderClip(__builder, clip.PreviewUrl, clip.Bars, clip.Seconds, pendingClip, () => RemoveClip(pendingClip));
+                        }
+                    </div>
+                }
+                <div class="sk-cfoot">
+                    <div class="sk-cfoot-left">
+                        <div class="sk-plus-wrap">
+                            <button type="button" class="sk-cbtn sk-cbtn--plus @(_showPlus ? "on" : null)" title="Attach" @onclick="TogglePlus"><Icon Name="plus" Size="18" Stroke="1.8" /></button>
+                            @if (_showPlus)
                             {
-                                var first = mentionIndex == 0;
-                                mentionIndex++;
-                                <button type="button" class="@(first ? "active" : null)" @onclick="() => InsertMention(person.Name)">
-                                    <span class="avatar sm">@Initials(person.Name)</span>
-                                    <span class="mention-name">@person.Name</span>
-                                    <span class="presence @(Presence.IsOnline(person.Id) ? "online" : "offline")"></span>
-                                    @if (first)
+                                <div class="sk-menu sk-menu--up">
+                                    <label>
+                                        <Icon Name="upload" Size="16" /> Upload from your computer
+                                        <InputFile OnChange="OnMediaSelected" multiple />
+                                    </label>
+                                    <label>
+                                        <Icon Name="video" Size="16" /> Upload a video
+                                        <InputFile OnChange="OnMediaSelected" accept="video/*" multiple />
+                                    </label>
+                                    <button type="button" @onclick='() => StartRecordingAsync("main")'><Icon Name="mic" Size="16" /> Record audio clip</button>
+                                    <button type="button" @onclick='() => OpenVideoClip("main")'><Icon Name="video" Size="16" /> Record video clip</button>
+                                    @if (IsDm && _canManage)
                                     {
-                                        <span class="mention-enter">Enter</span>
+                                        <div class="sk-menu-sep"></div>
+                                        <button type="button" @onclick="OpenCreateForPerson"><Icon Name="tasks" Size="16" /> Assign a task to @_dmName</button>
                                     }
-                                </button>
-                            }
-                        </div>
-                    }
-                    @if (_showFormat)
-                    {
-                        <div class="composer-format">
-                            <button type="button" title="Bold" @onclick='() => WrapDraft("**")'><b>B</b></button>
-                            <button type="button" title="Italic" @onclick='() => WrapDraft("_")'><i>I</i></button>
-                            <button type="button" title="Underline" @onclick='() => WrapDraft("__")'><u>U</u></button>
-                            <button type="button" title="Strikethrough" @onclick='() => WrapDraft("~~")'><s>S</s></button>
-                            <span class="format-sep"></span>
-                            <button type="button" title="Link" @onclick="InsertLink">
-                                <svg viewBox="0 0 20 20"><path d="M8 12.5 12.5 8M7.2 10.2 5.8 11.6a2.4 2.4 0 0 0 3.4 3.4l1.4-1.4M12.8 9.8l1.4-1.4a2.4 2.4 0 0 0-3.4-3.4L9.4 6.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-                            </button>
-                            <button type="button" title="Bulleted list" @onclick='() => PrefixDraft("- ")'>
-                                <svg viewBox="0 0 20 20"><circle cx="5" cy="6" r="1.1" fill="currentColor"/><circle cx="5" cy="10" r="1.1" fill="currentColor"/><circle cx="5" cy="14" r="1.1" fill="currentColor"/><path d="M8.5 6h7M8.5 10h7M8.5 14h7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-                            </button>
-                            <button type="button" title="Numbered list" @onclick='() => PrefixDraft("1. ")'>
-                                <svg viewBox="0 0 20 20"><path d="M4.2 5.2h1.2V8M4 10.2h1.8L4 13.2h2M8.5 6h7M8.5 10h7M8.5 14h7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
-                            </button>
-                            <button type="button" title="Code" @onclick='() => WrapDraft("`")'>&lt;/&gt;</button>
-                            <button type="button" title="Code block" @onclick='() => WrapDraft("```")'>
-                                <svg viewBox="0 0 20 20"><path d="M7 6 4 10l3 4M13 6l3 4-3 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                            </button>
-                        </div>
-                    }
-                    @if (!_recording)
-                    {
-                        <textarea rows="2"
-                                  @bind="_draft"
-                                  @bind:event="oninput"
-                                  @bind:after="UpdateMentionState"
-                                  @onkeydown="OnComposerKey"
-                                  placeholder="@ComposerPlaceholder"></textarea>
-                    }
-                    @if (_pendingMedia.Count > 0 || _pendingClips.Count > 0)
-                    {
-                        <div class="composer-pending">
-                            @foreach (var file in _pendingMedia)
-                            {
-                                <span class="composer-chip">
-                                    @file.Name
-                                    <button type="button" @onclick="() => RemoveMedia(file)">×</button>
-                                </span>
-                            }
-                            @foreach (var clip in _pendingClips)
-                            {
-                                <div class="composer-clip">
-                                    <button type="button" class="slack-audio-play" title="Play audio clip" @onclick="() => TogglePreviewAsync(clip.Id)">
-                                        <svg viewBox="0 0 20 20"><path d="M7 5.5v9l8-4.5-8-4.5Z" fill="currentColor"/></svg>
-                                    </button>
-                                    <span class="slack-audio-wave" aria-hidden="true">
-                                        @foreach (var bar in clip.Bars)
-                                        {
-                                            <i style="height:@(bar)px"></i>
-                                        }
-                                    </span>
-                                    <span class="slack-audio-time">@FormatClock(clip.Seconds)</span>
-                                    <button type="button" class="composer-clip-remove" title="Remove" @onclick="() => RemoveClip(clip)">×</button>
-                                    <audio id="@($"preview-{clip.Id}")" class="clip-audio" preload="metadata" src="@clip.PreviewUrl"></audio>
                                 </div>
                             }
                         </div>
-                    }
-                    @if (_recording)
-                    {
-                        <div class="record-overlay">
-                            <div class="record-card">
-                                <span class="record-wave">
-                                    @foreach (var bar in _recordBars)
-                                    {
-                                        <i style="height:@(bar)px"></i>
-                                    }
-                                </span>
-                                <span class="record-time">@FormatClock(_recordSeconds)</span>
-                                <button type="button" class="record-cancel" title="Cancel" @onclick="CancelRecordingAsync">×</button>
-                            </div>
-                            <button type="button" class="record-confirm" title="Done" @onclick="StopRecordingAsync">
-                                <svg viewBox="0 0 20 20"><path d="M4.8 10.2 8.2 13.6 15.2 6.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                            </button>
-                        </div>
-                    }
-                    <div class="composer-foot">
-                        <div class="composer-tools">
-                            <div class="composer-plus">
-                                <button type="button" class="composer-icon plus" title="Attach" @onclick="TogglePlus">
-                                    <svg viewBox="0 0 20 20"><path d="M10 5.2v9.6M5.2 10h9.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-                                </button>
-                                @if (_showPlus)
-                                {
-                                    <div class="plus-menu">
-                                        <label>
-                                            <svg viewBox="0 0 20 20"><path d="M10 13.5V4.8M6.8 8 10 4.8 13.2 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 14.8h11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-                                            Upload from your computer
-                                            <InputFile OnChange="OnMediaSelected" multiple />
-                                        </label>
-                                        <button type="button" @onclick="StartRecordingAsync">
-                                            <svg viewBox="0 0 20 20"><rect x="8" y="3.8" width="4" height="7.4" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6 9.6a4 4 0 0 0 8 0M10 13.6V16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-                                            Record audio clip
-                                        </button>
-                                        <label>
-                                            <svg viewBox="0 0 20 20"><rect x="3.5" y="6" width="9.5" height="8" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m13 8.4 3.5-1.8v6.8L13 11.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
-                                            Upload a video
-                                            <InputFile OnChange="OnMediaSelected" accept="video/*" multiple />
-                                        </label>
-                                        @if (IsDm && _canManage)
-                                        {
-                                            <button type="button" @onclick="OpenCreateForPerson">
-                                                <svg viewBox="0 0 20 20"><path d="M4.5 10.2 8 13.6 15.5 6.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                                                Assign task
-                                            </button>
-                                        }
+                        <button type="button" class="sk-cbtn sk-cbtn--aa @(_showFormat ? "on" : null)" title="@(_showFormat ? "Hide formatting" : "Show formatting")" @onclick="() => _showFormat = !_showFormat"><span>Aa</span></button>
+                        <button type="button" class="sk-cbtn @(_showEmoji && _reactMessageId is null ? "on" : null)" title="Emoji" @onclick="ToggleEmoji"><Icon Name="smiley" Size="18" /></button>
+                        <button type="button" class="sk-cbtn" title="Mention someone" @onclick="StartMentionAsync"><Icon Name="at" Size="18" /></button>
+                        <span class="sk-cfoot-sep"></span>
+                        <button type="button" class="sk-cbtn @(_videoOpen && _videoTarget == "main" ? "on" : null)" title="Record video clip" @onclick='() => OpenVideoClip("main")'><Icon Name="video" Size="18" /></button>
+                        @{ RenderMic(__builder, "main"); }
+                    </div>
+                    <div class="sk-send @(_canSend ? "ready" : null)">
+                        <button type="button" class="sk-send-main" title="Send now" disabled="@(!_canSend)" @onclick="SendAsync"><Icon Name="send" Size="16" /></button>
+                        <span class="sk-send-sep"></span>
+                        <button type="button" class="sk-send-more" title="Schedule for later" disabled="@(!_canSend)"><Icon Name="chevron-down" Size="14" Stroke="2" /></button>
+                    </div>
+                </div>
+            </div>
+            <div class="sk-composer-hint @(string.IsNullOrEmpty(_draft) ? null : "show")"><strong>Shift + Return</strong> to add a new line</div>
+        </div>
+    </section>
+
+    @if (_panel is not null)
+    {
+        <aside class="sk-panel" @onclick:stopPropagation="true">
+            <header class="sk-panel-head">
+                <div>
+                    <strong>@PanelTitle</strong>
+                    <span>@(IsDm ? _dmName : "#" + _channelName)</span>
+                </div>
+                <button type="button" class="sk-iconbtn" title="Close" @onclick="ClosePanel"><Icon Name="close" Size="18" /></button>
+            </header>
+            <div class="sk-panel-body @(_panel == "thread" ? "sk-panel-body--thread" : null)">
+                @switch (_panel)
+                {
+                    case "thread":
+                        @if (_threadParent is null)
+                        {
+                            <div class="sk-loading"><span></span><span></span><span></span></div>
+                        }
+                        else
+                        {
+                            <div class="sk-thread">
+                                <div class="sk-thread-scroll" @ref="_threadScrollEl">
+                                    @{ RenderMessage(__builder, _threadParent, false, true); }
+                                    <div class="sk-thread-divider">
+                                        <span>@(_threadReplies.Count == 0 ? "No replies yet" : $"{_threadReplies.Count} {(_threadReplies.Count == 1 ? "reply" : "replies")}")</span>
+                                        <i></i>
                                     </div>
+                                    @{ ChatMessageDto? prevReply = null; }
+                                    @foreach (var reply in _threadReplies)
+                                    {
+                                        var replyCompact = prevReply is not null && prevReply.SenderId == reply.SenderId &&
+                                                           (reply.CreatedAt - prevReply.CreatedAt) < TimeSpan.FromMinutes(5);
+                                        RenderMessage(__builder, reply, replyCompact, true);
+                                        prevReply = reply;
+                                    }
+                                </div>
+                                @if (_reactMessageId is not null && _reactInThread)
+                                {
+                                    <EmojiPicker Class="sk-emoji--thread" OnPick="UseEmojiAsync" OnClose="CloseFloating" />
+                                }
+                                <div class="sk-thread-composer">
+                                    <div class="sk-composer sk-composer--thread @(_canSendThread ? "ready" : null) @(_recording && _recordTarget == "thread" ? "recording" : null)">
+                                        @if (_showThreadEmoji)
+                                        {
+                                            <EmojiPicker Class="sk-emoji--composer" OnPick="UseThreadEmojiAsync" OnClose="CloseFloating" />
+                                        }
+                                        <textarea id="sk-thread-input" rows="1"
+                                                  @ref="_threadEl"
+                                                  @bind="_threadDraft"
+                                                  @bind:event="oninput"
+                                                  @onkeydown="OnThreadKey"
+                                                  placeholder="Reply…"></textarea>
+                                        @if (_threadMedia.Count > 0 || _threadClips.Count > 0)
+                                        {
+                                            <div class="sk-pending">
+                                                @foreach (var file in _threadMedia)
+                                                {
+                                                    var pendingThreadFile = file;
+                                                    <span class="sk-pending-file">
+                                                        <span class="sk-filecard-icon @FileTone(file.Name)"><Icon Name="@(file.ContentType.StartsWith("image") ? "image" : "file")" Size="18" /></span>
+                                                        <span><strong>@file.Name</strong><small>@FileType(file.Name) · @FormatSize(file.Size)</small></span>
+                                                        <button type="button" title="Remove" @onclick="() => _threadMedia.Remove(pendingThreadFile)"><Icon Name="close" Size="12" Stroke="2" /></button>
+                                                    </span>
+                                                }
+                                                @foreach (var clip in _threadClips)
+                                                {
+                                                    var threadClip = clip;
+                                                    RenderClip(__builder, clip.PreviewUrl, clip.Bars, clip.Seconds, threadClip, () => RemoveThreadClip(threadClip));
+                                                }
+                                            </div>
+                                        }
+                                        <div class="sk-cfoot">
+                                            <div class="sk-cfoot-left">
+                                                <label class="sk-cbtn sk-cbtn--plus sk-cbtn--file" title="Upload a file">
+                                                    <Icon Name="plus" Size="18" Stroke="1.8" />
+                                                    <InputFile OnChange="OnThreadMediaSelected" multiple />
+                                                </label>
+                                                <button type="button" class="sk-cbtn @(_showThreadEmoji ? "on" : null)" title="Emoji" @onclick="ToggleThreadEmoji"><Icon Name="smiley" Size="18" /></button>
+                                                <button type="button" class="sk-cbtn" title="Mention someone" @onclick="ThreadMention"><Icon Name="at" Size="18" /></button>
+                                                <span class="sk-cfoot-sep"></span>
+                                                <button type="button" class="sk-cbtn @(_videoOpen && _videoTarget == "thread" ? "on" : null)" title="Record video clip" @onclick='() => OpenVideoClip("thread")'><Icon Name="video" Size="18" /></button>
+                                                @{ RenderMic(__builder, "thread"); }
+                                            </div>
+                                            <div class="sk-send @(_canSendThread ? "ready" : null)">
+                                                <button type="button" class="sk-send-main sk-send-solo" title="Send reply" disabled="@(!_canSendThread)" @onclick="SendThreadAsync"><Icon Name="send" Size="16" /></button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                        break;
+                    case "pins":
+                        @if (_pinned.Count == 0)
+                        {
+                            <div class="sk-empty">
+                                <span class="sk-empty-icon"><Icon Name="pin" Size="28" /></span>
+                                <strong>No pinned items yet</strong>
+                                <p>Pin important messages from the message actions menu to keep them handy here.</p>
+                            </div>
+                        }
+                        else
+                        {
+                            @foreach (var pin in _pinned)
+                            {
+                                var pinId = pin.Id;
+                                <article class="sk-pcard">
+                                    <header>
+                                        <span class="sk-av sk-av--20" style="background:@SlackText.AvatarColor(pin.SenderId)">@SlackText.Initials(pin.SenderName)</span>
+                                        <strong>@pin.SenderName</strong>
+                                        <span>@pin.CreatedAt.ToLocalTime().ToString("MMM d 'at' h:mm tt")</span>
+                                    </header>
+                                    <div class="sk-msg-text">@SlackText.Render(PinPreview(pin), _mentionNames, _myName)</div>
+                                    <button type="button" class="sk-link-btn" @onclick="() => TogglePinAsync(pinId)">Un-pin</button>
+                                </article>
+                            }
+                        }
+                        break;
+                    case "files":
+                        @if (_files.Count == 0)
+                        {
+                            <div class="sk-empty">
+                                <span class="sk-empty-icon"><Icon Name="file" Size="28" /></span>
+                                <strong>No files yet</strong>
+                                <p>Images, videos, audio clips and documents shared in this conversation show up here.</p>
+                            </div>
+                        }
+                        else
+                        {
+                            @foreach (var file in _files)
+                            {
+                                <a class="sk-filerow" href="@($"chat/attachments/{file.Id}")" target="_blank">
+                                    @if (file.Kind == "image")
+                                    {
+                                        <img src="@($"chat/attachments/{file.Id}")" alt="" loading="lazy" />
+                                    }
+                                    else
+                                    {
+                                        <span class="sk-filecard-icon @FileTone(file.FileName)"><Icon Name="@(file.Kind == "audio" ? "headphones" : file.Kind == "video" ? "video" : "file")" Size="18" /></span>
+                                    }
+                                    <span>
+                                        <strong>@file.FileName</strong>
+                                        <small>@file.SenderName · @file.CreatedAt.ToLocalTime().ToString("MMM d") · @FormatSize(file.Size)</small>
+                                    </span>
+                                </a>
+                            }
+                        }
+                        break;
+                    case "person":
+                        @if (_dmUser is not null)
+                        {
+                            <div class="sk-person">
+                                <div class="sk-person-head">
+                                    <span class="sk-av sk-av--48" style="background:@SlackText.AvatarColor(_dmUser.Id)">@SlackText.Initials(_dmName)<i class="sk-dot @(_dmOnline ? "on" : "off")"></i></span>
+                                    <div>
+                                        <strong>@_dmName</strong>
+                                        <span>@(_dmOnline ? "Active" : "Away")</span>
+                                    </div>
+                                </div>
+                                <div class="sk-stats">
+                                    <div><strong>@_personTasks.Count(t => t.Status != WorkTaskStatus.Done)</strong><span>Open</span></div>
+                                    <div><strong>@_personTasks.Count(t => t.Status == WorkTaskStatus.InProgress)</strong><span>In progress</span></div>
+                                    <div><strong>@_personTasks.Count(t => t.Status == WorkTaskStatus.InReview)</strong><span>In review</span></div>
+                                    <div class="@(_personTasks.Any(t => t.Overdue) ? "warn" : null)"><strong>@_personTasks.Count(t => t.Overdue)</strong><span>Overdue</span></div>
+                                </div>
+                                <div class="sk-person-actions">
+                                    <button type="button" class="sk-btn" @onclick="MentionPerson"><Icon Name="at" Size="16" /> Mention</button>
+                                    @if (_canManage)
+                                    {
+                                        <button type="button" class="sk-btn sk-btn--primary" @onclick="OpenCreateForPerson"><Icon Name="plus" Size="16" /> Assign task</button>
+                                    }
+                                </div>
+                                <div class="sk-panel-section">Open tasks</div>
+                                @if (_personTasks.Count == 0)
+                                {
+                                    <p class="sk-muted">No tasks assigned yet.</p>
+                                }
+                                @foreach (var task in _personTasks.OrderBy(t => t.Status == WorkTaskStatus.Done).ThenByDescending(t => t.Overdue).ThenBy(t => t.DueDate ?? DateTime.MaxValue))
+                                {
+                                    var card = task;
+                                    <article class="sk-task @(task.Overdue ? "overdue" : null) @(task.Status == WorkTaskStatus.Done ? "done" : null)">
+                                        <span class="sk-status sk-status--@task.Status.ToString().ToLowerInvariant()"></span>
+                                        <a href="@($"tasks?id={task.Id}")">
+                                            <strong>@task.Title</strong>
+                                            <small>@TaskService.StatusLabel(task.Status) · @task.Priority@(task.DueDate is DateTime due ? $" · Due {due:MMM d}" : "")</small>
+                                        </a>
+                                        <button type="button" class="sk-iconbtn sm" title="Share in conversation" @onclick="() => MentionTaskAsync(card)"><Icon Name="send" Size="14" /></button>
+                                    </article>
                                 }
                             </div>
-                            <button type="button" class="composer-icon aa @(_showFormat ? "on" : null)" title="Formatting" @onclick="() => _showFormat = !_showFormat">Aa</button>
-                            <button type="button" class="composer-icon" title="Emoji" @onclick="ToggleEmoji">
-                                <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.4" fill="none" stroke="currentColor" stroke-width="1.45"/><circle cx="7.7" cy="8.5" r="0.85" fill="currentColor"/><circle cx="12.3" cy="8.5" r="0.85" fill="currentColor"/><path d="M7.3 12.15c.85 1.15 1.85 1.7 2.7 1.7s1.85-.55 2.7-1.7" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>
-                            </button>
-                            <button type="button" class="composer-icon" title="Mention someone" @onclick="StartMention">
-                                <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="3.15" fill="none" stroke="currentColor" stroke-width="1.45"/><path d="M13.15 10v1.15a1.75 1.75 0 0 0 3.4 0V10A6.55 6.55 0 1 0 14.2 15" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/></svg>
-                            </button>
-                            <label class="composer-icon composer-file" title="Record video clip">
-                                <svg viewBox="0 0 20 20"><rect x="3.2" y="6.1" width="9.2" height="7.8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.45"/><path d="m12.4 8.5 4.2-2.1v7.2l-4.2-2.1" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"/></svg>
-                                <InputFile OnChange="OnMediaSelected" accept="image/*,video/*" multiple />
-                            </label>
-                            <button type="button" class="composer-icon mic @(_recording ? "on" : null)" title="Record audio clip" @onclick="ToggleRecordingAsync">
-                                <svg viewBox="0 0 20 20"><rect x="7.7" y="3.4" width="4.6" height="8.1" rx="2.3" fill="none" stroke="currentColor" stroke-width="1.45"/><path d="M5.6 9.7a4.4 4.4 0 0 0 8.8 0M10 14.1V16.6" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/></svg>
-                            </button>
-                        </div>
-                        <button type="button" class="composer-send @(_canSend ? "ready" : null)" @onclick="SendAsync" disabled="@(!_canSend)" title="Send">
-                            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.6 10.1 16.2 4.4 12.7 16.2 9.6 11.3 3.6 10.1Z" fill="currentColor"/></svg>
-                        </button>
-                    </div>
-                    @if (_showEmoji || _reactMessageId is not null)
-                    {
-                        <div class="emoji-picker">
-                            @foreach (var emoji in Emojis)
+                        }
+                        break;
+                    default:
+                        <div class="sk-details">
+                            @if (IsDm && _dmUser is not null)
                             {
-                                <button type="button" @onclick="() => UseEmojiAsync(emoji)">@emoji</button>
+                                <div class="sk-profile">
+                                    <span class="sk-av sk-av--big" style="background:@SlackText.AvatarColor(_dmUser.Id)">@SlackText.Initials(_dmName)</span>
+                                    <h2>@_dmName</h2>
+                                    <p><i class="sk-dot @(_dmOnline ? "on" : "off")"></i> @(_dmOnline ? "Active" : "Away")</p>
+                                    <div class="sk-profile-row"><Icon Name="clock" Size="16" /> @DateTime.Now.ToString("h:mm tt") local time</div>
+                                    <div class="sk-profile-row"><Icon Name="dms" Size="16" /> <a href="@($"mailto:{_dmUser.Email}")">@_dmUser.Email</a></div>
+                                    <div class="sk-person-actions">
+                                        <button type="button" class="sk-btn" @onclick='() => TogglePanel("person")'><Icon Name="tasks" Size="16" /> View tasks</button>
+                                        <button type="button" class="sk-btn" @onclick="MentionPerson"><Icon Name="at" Size="16" /> Mention</button>
+                                    </div>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="sk-about">
+                                    <div class="sk-panel-section">About</div>
+                                    <div class="sk-about-card">
+                                        <span>Channel name</span>
+                                        <strong>#@_channelName</strong>
+                                    </div>
+                                    <div class="sk-about-card">
+                                        <span>Description</span>
+                                        <strong>@(string.IsNullOrWhiteSpace(_channelDescription) ? "Company-wide announcements and work-based matters." : _channelDescription)</strong>
+                                    </div>
+                                    @if (_channelProjectId is Guid pid)
+                                    {
+                                        <a class="sk-about-card link" href="@($"tasks?project={pid}")">
+                                            <span>Linked list</span>
+                                            <strong><Icon Name="board" Size="14" /> Open the @_channelName board</strong>
+                                        </a>
+                                    }
+                                </div>
+                            }
+                            <div class="sk-panel-section">Members · @Members.Count</div>
+                            @foreach (var m in Members)
+                            {
+                                <a class="sk-member" href="@(m.Id == _userId ? "chat" : $"chat?dm={Uri.EscapeDataString(m.Email)}")">
+                                    <span class="sk-av sk-av--36" style="background:@SlackText.AvatarColor(m.Id)">@SlackText.Initials(m.Name)<i class="sk-dot @(Presence.IsOnline(m.Id) ? "on" : "off")"></i></span>
+                                    <strong>@m.Name@(m.Id == _userId ? " (you)" : "")</strong>
+                                </a>
                             }
                         </div>
-                    }
-                </div>
-            </div>
-        }
-    </section>
-</div>
-
-@if (_showTasks && IsDm && _dmUser is not null)
-{
-    <div class="task-popup-overlay" @onclick="() => _showTasks = false">
-        <aside class="task-popup" @onclick:stopPropagation="true">
-            <div class="person-panel-head">
-                <span class="avatar">@Initials(_dmName)</span>
-                <div>
-                    <strong>@_dmName</strong>
-                    <span>@_dmUser.Email</span>
-                </div>
-                <button type="button" class="link-button" @onclick="() => _showTasks = false">Close</button>
-            </div>
-            <div class="person-stats">
-                <div><span>Open</span><strong>@_personTasks.Count(t => t.Status != WorkTaskStatus.Done)</strong></div>
-                <div><span>In progress</span><strong>@_personTasks.Count(t => t.Status == WorkTaskStatus.InProgress)</strong></div>
-                <div><span>Overdue</span><strong>@_personTasks.Count(t => t.Overdue)</strong></div>
-            </div>
-            <div class="person-actions">
-                <button type="button" class="btn btn-secondary" @onclick="MentionPerson">Mention</button>
-                @if (_canManage)
-                {
-                    <button type="button" class="cu-create" @onclick="OpenCreateForPerson">Assign task</button>
+                        break;
                 }
             </div>
-            <h3>Tasks</h3>
-            @if (_personTasks.Count == 0)
-            {
-                <p class="muted">No tasks assigned yet.</p>
-            }
-            else
-            {
-                <div class="person-task-list">
-                    @foreach (var task in _personTasks)
+        </aside>
+    }
+</div>
+
+@if (_preview is not null)
+{
+    <div class="sk-lightbox" @onclick="() => _preview = null">
+        <header @onclick:stopPropagation="true">
+            <strong>@_preview.FileName</strong>
+            <span>@FormatSize(_preview.Size)</span>
+            <a class="sk-iconbtn light" href="@($"chat/attachments/{_preview.Id}")" download="@_preview.FileName" title="Download"><Icon Name="download" Size="18" /></a>
+            <a class="sk-iconbtn light" href="@($"chat/attachments/{_preview.Id}")" target="_blank" title="Open in new window"><Icon Name="arrow-up-right" Size="18" /></a>
+            <button type="button" class="sk-iconbtn light" title="Close" @onclick="() => _preview = null"><Icon Name="close" Size="18" /></button>
+        </header>
+        <img src="@($"chat/attachments/{_preview.Id}")" alt="@_preview.FileName" @onclick:stopPropagation="true" />
+    </div>
+}
+
+@if (_videoOpen)
+{
+    <div class="sk-vclip-layer">
+        <div class="sk-vclip" role="dialog" aria-label="Record a video clip">
+            <header class="sk-vclip-head">
+                <div>
+                    <strong>Record a clip</strong>
+                    <span>@(_videoTarget == "thread" ? "Reply in thread" : IsDm ? _dmName : "#" + _channelName)</span>
+                </div>
+                <button type="button" class="sk-iconbtn" title="Close" @onclick="CancelVideoAsync"><Icon Name="close" Size="18" /></button>
+            </header>
+            <div class="sk-vclip-frame is-@_videoState">
+                <video id="sk-vclip-live" class="sk-vclip-live" autoplay muted playsinline></video>
+                <video id="sk-vclip-review" class="sk-vclip-review" controls playsinline></video>
+                @if (_videoState == "starting")
+                {
+                    <div class="sk-vclip-msg"><span class="sk-loading"><span></span><span></span><span></span></span>Starting camera…</div>
+                }
+                @if (_videoState == "recording")
+                {
+                    <span class="sk-vclip-rec"><i></i>REC <span id="sk-vclip-time">0:00</span></span>
+                }
+                @if (_videoState == "recorded")
+                {
+                    <span class="sk-vclip-len">@FormatClock(_videoSeconds)</span>
+                }
+                @if (_videoState == "sending")
+                {
+                    <div class="sk-vclip-msg">Sending clip…</div>
+                }
+            </div>
+            <footer class="sk-vclip-foot">
+                <button type="button" class="sk-btn" @onclick="CancelVideoAsync">Cancel</button>
+                <div class="sk-vclip-main">
+                    @if (_videoState == "preview")
                     {
-                        <article class="person-task @(task.Overdue ? "overdue" : null)">
-                            <a href="@($"tasks?id={task.Id}")">
-                                <strong>@task.Title</strong>
-                                <span>@TaskService.StatusLabel(task.Status) · @task.Priority</span>
-                            </a>
-                            <button type="button" class="link-button" @onclick="() => MentionTaskAsync(task)">Mention</button>
-                        </article>
+                        <button type="button" class="sk-vclip-recbtn" title="Start recording" @onclick="StartVideoAsync"><span></span></button>
+                    }
+                    else if (_videoState == "recording")
+                    {
+                        <button type="button" class="sk-vclip-recbtn on" title="Stop recording" @onclick="StopVideoAsync"><span></span></button>
+                    }
+                    else if (_videoState == "recorded")
+                    {
+                        <button type="button" class="sk-btn" title="Record again" @onclick="RetakeVideo"><Icon Name="retake" Size="16" /> Retake</button>
                     }
                 </div>
-            }
-        </aside>
+                <button type="button" class="sk-btn sk-btn--primary sk-vclip-send" disabled="@(_videoState != "recorded")" @onclick="SendVideoAsync"><Icon Name="send" Size="14" /> Send clip</button>
+            </footer>
+        </div>
+    </div>
+}
+
+@if (_confirmDeleteId is Guid deleteId)
+{
+    <div class="sk-modal-overlay" @onclick="() => _confirmDeleteId = null">
+        <div class="sk-modal" @onclick:stopPropagation="true">
+            <header><h2>Delete message</h2><button type="button" class="sk-iconbtn" @onclick="() => _confirmDeleteId = null"><Icon Name="close" Size="18" /></button></header>
+            <p>Are you sure you want to delete this message? This cannot be undone.</p>
+            <footer>
+                <button type="button" class="sk-btn" @onclick="() => _confirmDeleteId = null">Cancel</button>
+                <button type="button" class="sk-btn sk-btn--danger" @onclick="() => DeleteAsync(deleteId)">Delete</button>
+            </footer>
+        </div>
     </div>
 }
 
@@ -518,7 +612,10 @@
     [SupplyParameterFromQuery(Name = "dm")]
     public string? Dm { get; set; }
 
-    private static readonly string[] Emojis = ["👍", "✅", "❤️", "😂", "👀", "🎉", "🔥", "🙏", "😮", "😢", "👏", "💯", "👌", "🙌", "😍", "🤔", "😅", "🤝"];
+    [SupplyParameterFromQuery(Name = "thread")]
+    public string? ThreadId { get; set; }
+
+    private static readonly string[] QuickReactions = ["✅", "👀", "🙌"];
 
     private readonly List<ChatMessageDto> _messages = [];
     private List<PersonDto> _people = [];
@@ -526,60 +623,222 @@
     private List<TaskCardDto> _personTasks = [];
     private List<ChatFileDto> _files = [];
     private List<ChatMessageDto> _pinned = [];
+    private List<string> _mentionNames = [];
     private TaskUpsertModel _form = new();
     private PersonDto? _dmUser;
+    private PersonDto? _me;
     private string _userId = "";
-    private string _dmName = "teammate";
+    private string _myName = "";
+    private string _dmName = "";
+    private bool _ready;
+    private string _channelName = "general";
+    private string _channelDescription = "";
+    private Guid? _channelProjectId;
     private string _conversationKey = ChatKeys.General;
     private string _draft = "";
+    private string _editDraft = "";
+    private string _search = "";
     private string _mentionQuery = "";
-    private string _tab = "messages";
+    private string? _panel;
     private string? _error;
     private bool _canManage;
     private bool _showMentions;
     private bool _showTaskForm;
-    private bool _showTasks;
     private bool _showFormat = true;
     private bool _showEmoji;
     private bool _showPlus;
+    private bool _showSearch;
+    private bool _focusSearch;
     private bool _recording;
     private bool _sending;
     private bool _scrollPending;
+    private bool _focusComposer;
     private bool _starred;
-    private int _recordSeconds;
-    private int[] _recordBars = Enumerable.Repeat(12, 36).ToArray();
-    private CancellationTokenSource? _recordCts;
+    private bool _composerBound;
+    private bool _recordPaused;
+    private string _recordTarget = "main";
+    private bool _videoOpen;
+    private bool _videoOpenPending;
+    private string _videoState = "starting";
+    private string _videoTarget = "main";
+    private int _videoSeconds;
+    private bool _reactInThread;
+    private ChatMessageDto? _threadParent;
+    private List<ChatMessageDto> _threadReplies = [];
+    private readonly List<IBrowserFile> _threadMedia = [];
+    private readonly List<PendingClip> _threadClips = [];
+    private string _threadDraft = "";
+    private bool _threadSending;
+    private bool _threadBound;
+    private bool _threadScrollPending;
+    private bool _threadFocus;
+    private bool _showThreadEmoji;
+    private Guid? _loadedThread;
+    private ElementReference _threadEl;
+    private ElementReference _threadScrollEl;
     private Guid? _reactMessageId;
+    private Guid? _menuMessageId;
+    private Guid? _editingId;
+    private Guid? _confirmDeleteId;
+    private ChatAttachmentDto? _preview;
     private ElementReference _messagesEl;
+    private ElementReference _composerEl;
+    private string? _loadedFor;
 
     private bool _dmOnline => _dmUser is not null && Presence.IsOnline(_dmUser.Id);
     private readonly List<IBrowserFile> _pendingMedia = [];
     private readonly List<PendingClip> _pendingClips = [];
-    private readonly Dictionary<Guid, int> _clipSeconds = [];
     private bool _canSend => !_sending && (!string.IsNullOrWhiteSpace(_draft) || _pendingMedia.Count > 0 || _pendingClips.Count > 0);
+
+    private bool _canSendThread => !_threadSending && _threadParent is not null &&
+        (!string.IsNullOrWhiteSpace(_threadDraft) || _threadMedia.Count > 0 || _threadClips.Count > 0);
 
     private bool IsDm => !string.IsNullOrWhiteSpace(Dm);
 
-    private string ComposerPlaceholder =>
-        IsDm ? $"Message {_dmName}" : "Message #general";
+    private string ComposerPlaceholder => IsDm ? $"Message {_dmName}" : $"Message #{_channelName}";
+
+    private string? Topic => IsDm
+        ? (_dmOnline ? "Active now" : "Away")
+        : string.IsNullOrWhiteSpace(_channelDescription) ? null : _channelDescription;
+
+    private string PanelTitle => _panel switch
+    {
+        "thread" => "Thread",
+        "pins" => "Pinned messages",
+        "files" => "Files",
+        "person" => "Tasks",
+        _ => IsDm ? "Profile" : "Channel details"
+    };
+
+    private List<PersonDto> Members
+    {
+        get
+        {
+            if (IsDm)
+            {
+                var list = new List<PersonDto>();
+                if (_dmUser is not null) list.Add(_dmUser);
+                if (_me is not null) list.Add(_me);
+                return list;
+            }
+
+            return _people.OrderByDescending(p => Presence.IsOnline(p.Id)).ThenBy(p => p.Name).ToList();
+        }
+    }
+
+    private IEnumerable<ChatMessageDto> VisibleMessages => string.IsNullOrWhiteSpace(_search)
+        ? _messages
+        : _messages.Where(m =>
+            m.Body.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase) ||
+            m.SenderName.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase) ||
+            m.Attachments.Any(a => a.FileName.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase)));
 
     protected override async Task OnInitializedAsync()
     {
         Broadcaster.MessagePosted += OnMessagePosted;
         Broadcaster.MessageUpdated += OnMessageUpdated;
+        Broadcaster.MessageDeleted += OnMessageDeleted;
         Presence.Changed += OnPresenceChanged;
         await LoadIdentityAsync();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (!_composerBound)
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("expertex.bindComposer", _composerEl);
+                _composerBound = true;
+            }
+            catch
+            {
+            }
+        }
+
         if (_scrollPending)
         {
             _scrollPending = false;
             await JS.InvokeVoidAsync("expertex.scrollEnd", _messagesEl);
         }
 
-        await LoadClipDurationsAsync();
+        if (_focusComposer)
+        {
+            _focusComposer = false;
+            try
+            {
+                await JS.InvokeVoidAsync("expertex.focusComposer", _composerEl);
+            }
+            catch
+            {
+            }
+        }
+
+        if (_focusSearch)
+        {
+            _focusSearch = false;
+            await JS.InvokeVoidAsync("expertex.focusId", "sk-conv-search");
+        }
+
+        if (_panel == "thread" && _threadParent is not null)
+        {
+            if (!_threadBound)
+            {
+                try
+                {
+                    await JS.InvokeVoidAsync("expertex.bindComposer", _threadEl);
+                    _threadBound = true;
+                }
+                catch
+                {
+                }
+            }
+
+            if (_threadScrollPending)
+            {
+                _threadScrollPending = false;
+                try
+                {
+                    await JS.InvokeVoidAsync("expertex.scrollEnd", _threadScrollEl);
+                }
+                catch
+                {
+                }
+            }
+
+            if (_threadFocus)
+            {
+                _threadFocus = false;
+                try
+                {
+                    await JS.InvokeVoidAsync("expertex.focusComposer", _threadEl);
+                }
+                catch
+                {
+                }
+            }
+        }
+
+        if (_videoOpenPending)
+        {
+            _videoOpenPending = false;
+            try
+            {
+                await JS.InvokeVoidAsync("expertex.openCamera", "sk-vclip-live");
+                _videoState = "preview";
+            }
+            catch (Exception ex)
+            {
+                _videoOpen = false;
+                _error = ex.Message.Contains("Permission", StringComparison.OrdinalIgnoreCase) || ex.Message.Contains("NotAllowed", StringComparison.OrdinalIgnoreCase)
+                    ? "Camera and microphone permission is required to record a video clip."
+                    : ex.Message.Contains("NotFound", StringComparison.OrdinalIgnoreCase) || ex.Message.Contains("device", StringComparison.OrdinalIgnoreCase)
+                        ? "No camera was found on this computer."
+                        : "Could not start the camera.";
+            }
+
+            StateHasChanged();
+        }
     }
 
     private void OnPresenceChanged() => InvokeAsync(StateHasChanged);
@@ -591,16 +850,36 @@
             return;
         }
 
-        await LoadConversationAsync();
+        var target = $"{Channel}|{Dm}";
+        if (_loadedFor != target)
+        {
+            _loadedFor = target;
+            _loadedThread = null;
+            await LoadConversationAsync();
+        }
+
+        if (Guid.TryParse(ThreadId, out var threadId))
+        {
+            if (_loadedThread != threadId)
+            {
+                _loadedThread = threadId;
+                await OpenThreadAsync(threadId);
+            }
+        }
+        else
+        {
+            _loadedThread = null;
+        }
     }
 
     public void Dispose()
     {
         Broadcaster.MessagePosted -= OnMessagePosted;
         Broadcaster.MessageUpdated -= OnMessageUpdated;
+        Broadcaster.MessageDeleted -= OnMessageDeleted;
         Presence.Changed -= OnPresenceChanged;
-        _recordCts?.Cancel();
-        foreach (var clip in _pendingClips)
+        _ = SafeJsAsync("expertex.disposeMedia");
+        foreach (var clip in _pendingClips.Concat(_threadClips))
         {
             if (File.Exists(clip.Upload.TempPath))
             {
@@ -621,12 +900,16 @@
         }
 
         _userId = user.Id;
+        _myName = DisplayName(user);
+        _me = new PersonDto(user.Id, _myName, user.Email ?? "");
         var roles = await userManager.GetRolesAsync(user);
         _canManage = roles.Contains(AppRoles.Owner) || roles.Contains(AppRoles.TeamLead);
 
         var tasks = scope.ServiceProvider.GetRequiredService<ITaskService>();
         _people = (await tasks.GetPeopleAsync()).ToList();
         _projects = (await tasks.GetProjectsAsync()).ToList();
+        _mentionNames = _people.Select(p => p.Name).Append(_myName).Distinct().ToList();
+        Unread.RegisterName(_userId, _myName);
     }
 
     private async Task LoadConversationAsync()
@@ -634,12 +917,21 @@
         _error = null;
         _personTasks = [];
         _dmUser = null;
-        _dmName = "teammate";
-        _showTasks = false;
-        _tab = "messages";
+        _ready = false;
+        _dmName = Dm ?? "";
+        _channelName = string.IsNullOrWhiteSpace(Channel) ? "general" : Channel.ToLowerInvariant();
+        _channelDescription = "";
+        _channelProjectId = null;
+        _panel = _panel == "person" ? null : _panel is "pins" or "files" or "thread" ? null : _panel;
+        ResetThread();
         _files = [];
         _pinned = [];
         _starred = false;
+        _search = "";
+        _showSearch = false;
+        _editingId = null;
+        _menuMessageId = null;
+        _reactMessageId = null;
 
         await using var scope = ScopeFactory.CreateAsyncScope();
         var chat = scope.ServiceProvider.GetRequiredService<IChatService>();
@@ -651,8 +943,10 @@
             var peer = await userManager.FindByEmailAsync(Dm!);
             if (peer is null)
             {
-                _error = "This teammate was not found.";
+                _error = $"No teammate with the email {Dm} was found.";
+                _messages.Clear();
                 _conversationKey = ChatKeys.General;
+                _ready = true;
                 return;
             }
 
@@ -663,7 +957,23 @@
         }
         else
         {
-            _conversationKey = ChatKeys.General;
+            var project = string.IsNullOrWhiteSpace(Channel) || Channel.Equals("general", StringComparison.OrdinalIgnoreCase)
+                ? null
+                : _projects.FirstOrDefault(p => SlackText.Slug(p.Name) != "general" &&
+                    (SlackText.Slug(p.Name) == Channel.ToLowerInvariant() || p.Id.ToString("N") == Channel));
+            if (project is null)
+            {
+                _conversationKey = ChatKeys.General;
+                _channelName = "general";
+                _channelDescription = "Company-wide announcements and work-based matters.";
+            }
+            else
+            {
+                _conversationKey = ChatKeys.Project(project.Id);
+                _channelName = SlackText.Slug(project.Name);
+                _channelDescription = project.Description;
+                _channelProjectId = project.Id;
+            }
         }
 
         var loaded = await chat.GetMessagesAsync(_conversationKey, _userId);
@@ -671,12 +981,570 @@
         _messages.AddRange(loaded);
         _starred = await chat.IsStarredAsync(_conversationKey, _userId);
         _pinned = (await chat.GetPinnedAsync(_conversationKey, _userId)).ToList();
+        _ready = true;
         _scrollPending = true;
+        _focusComposer = true;
+        Unread.MarkRead(_userId, _conversationKey);
+    }
+
+    private void TogglePanel(string panel)
+    {
+        _panel = _panel == panel ? null : panel;
+    }
+
+    private void ClosePanel()
+    {
+        _panel = null;
+        ResetThread();
+    }
+
+    private void ResetThread()
+    {
+        if (_recording && _recordTarget == "thread")
+        {
+            _ = CancelRecordingAsync();
+        }
+
+        _threadParent = null;
+        _threadReplies = [];
+        _threadDraft = "";
+        _threadMedia.Clear();
+        foreach (var clip in _threadClips)
+        {
+            DeleteTemp(clip.Upload.TempPath);
+            _ = SafeJsAsync("expertex.revokeUrl", clip.PreviewUrl);
+        }
+
+        _threadClips.Clear();
+        _showThreadEmoji = false;
+        _threadBound = false;
+        if (_reactInThread)
+        {
+            _reactMessageId = null;
+            _reactInThread = false;
+        }
+    }
+
+    private async Task OpenThreadAsync(Guid parentId)
+    {
+        _menuMessageId = null;
+        _reactMessageId = null;
+        _reactInThread = false;
+        if (_panel != "thread" || _threadParent?.Id != parentId)
+        {
+            ResetThread();
+            _threadParent = _messages.FirstOrDefault(m => m.Id == parentId);
+        }
+
+        _panel = "thread";
+        await ReloadThreadAsync(parentId);
+        _threadScrollPending = true;
+        _threadFocus = true;
+    }
+
+    private async Task ReloadThreadAsync(Guid parentId)
+    {
+        try
+        {
+            await using var scope = ScopeFactory.CreateAsyncScope();
+            var chat = scope.ServiceProvider.GetRequiredService<IChatService>();
+            var parent = await chat.GetMessageAsync(parentId, _userId);
+            if (parent?.ParentMessageId is Guid topLevel)
+            {
+                parentId = topLevel;
+                parent = await chat.GetMessageAsync(topLevel, _userId);
+            }
+
+            if (parent is null || !string.Equals(parent.ConversationKey, _conversationKey, StringComparison.Ordinal))
+            {
+                if (_panel == "thread")
+                {
+                    ClosePanel();
+                }
+
+                _error = parent is null ? "This thread is no longer available." : null;
+                return;
+            }
+
+            var replies = await chat.GetThreadRepliesAsync(parentId, _userId);
+            if (_panel != "thread" || (_threadParent is not null && _threadParent.Id != parentId))
+            {
+                return;
+            }
+
+            _threadParent = parent;
+            _threadReplies = replies.ToList();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private void ReplaceLocal(ChatMessageDto updated)
+    {
+        var index = _messages.FindIndex(m => m.Id == updated.Id);
+        if (index >= 0)
+        {
+            _messages[index] = updated;
+        }
+
+        var replyIndex = _threadReplies.FindIndex(m => m.Id == updated.Id);
+        if (replyIndex >= 0)
+        {
+            _threadReplies[replyIndex] = updated;
+        }
+
+        if (_threadParent?.Id == updated.Id)
+        {
+            _threadParent = updated;
+        }
+    }
+
+    private void RemoveLocal(Guid messageId)
+    {
+        _messages.RemoveAll(m => m.Id == messageId);
+        _pinned.RemoveAll(m => m.Id == messageId);
+        _threadReplies.RemoveAll(m => m.Id == messageId);
+        if (_threadParent?.Id == messageId)
+        {
+            ClosePanel();
+        }
+    }
+
+    private async Task SendThreadAsync()
+    {
+        if (!_canSendThread)
+        {
+            return;
+        }
+
+        _error = null;
+        _threadSending = true;
+        try
+        {
+            var uploads = await SaveMediaAsync(_threadMedia);
+            uploads.AddRange(_threadClips.Select(clip => clip.Upload));
+            await SendUploadsAsync("thread", _threadDraft.Trim(), uploads);
+            foreach (var clip in _threadClips)
+            {
+                _ = SafeJsAsync("expertex.revokeUrl", clip.PreviewUrl);
+            }
+
+            _threadDraft = "";
+            _threadMedia.Clear();
+            _threadClips.Clear();
+            _showThreadEmoji = false;
+            _threadFocus = true;
+            _threadScrollPending = true;
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _threadSending = false;
+        }
+    }
+
+    private async Task SendUploadsAsync(string target, string body, List<ChatMediaUpload> uploads)
+    {
+        try
+        {
+            Guid? parentId = null;
+            if (target == "thread")
+            {
+                parentId = _threadParent?.Id ?? throw new InvalidOperationException("The thread was closed before sending.");
+            }
+
+            await using var scope = ScopeFactory.CreateAsyncScope();
+            var chat = scope.ServiceProvider.GetRequiredService<IChatService>();
+            await chat.SendAsync(_conversationKey, _userId, body, null, uploads, parentId);
+        }
+        finally
+        {
+            foreach (var upload in uploads)
+            {
+                DeleteTemp(upload.TempPath);
+            }
+        }
+    }
+
+    private async Task OnThreadKey(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape")
+        {
+            _showThreadEmoji = false;
+            return;
+        }
+
+        if (args.Key == "Enter" && !args.ShiftKey)
+        {
+            await SendThreadAsync();
+        }
+    }
+
+    private void OnThreadMediaSelected(InputFileChangeEventArgs args)
+    {
+        foreach (var file in args.GetMultipleFiles(8))
+        {
+            if (_threadMedia.All(existing => existing.Name != file.Name || existing.Size != file.Size))
+            {
+                _threadMedia.Add(file);
+            }
+        }
+    }
+
+    private void RemoveThreadClip(PendingClip clip)
+    {
+        _threadClips.Remove(clip);
+        DeleteTemp(clip.Upload.TempPath);
+        _ = SafeJsAsync("expertex.revokeUrl", clip.PreviewUrl);
+    }
+
+    private void ToggleThreadEmoji()
+    {
+        _showThreadEmoji = !_showThreadEmoji;
+        _reactMessageId = null;
+        _reactInThread = false;
+    }
+
+    private void ThreadMention()
+    {
+        _threadDraft += _threadDraft.Length == 0 || _threadDraft.EndsWith(' ') || _threadDraft.EndsWith('\n') ? "@" : " @";
+        _threadFocus = true;
+    }
+
+    private async Task UseThreadEmojiAsync(string emoji)
+    {
+        _showThreadEmoji = false;
+        try
+        {
+            await JS.InvokeVoidAsync("expertex.insertComposer", _threadEl, emoji);
+        }
+        catch
+        {
+            _threadDraft += emoji;
+        }
+    }
+
+    private async Task SafeJsAsync(string identifier, params object?[] args)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync(identifier, args);
+        }
+        catch
+        {
+            // The circuit may already be gone (page closed); media is released by the browser then.
+        }
+    }
+
+    private static void DeleteTemp(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+        catch (IOException)
+        {
+        }
+    }
+
+    private static string ThreadLastLabel(DateTime? utc)
+    {
+        if (utc is not DateTime value)
+        {
+            return "";
+        }
+
+        var local = value.ToLocalTime();
+        var minutes = (DateTime.Now - local).TotalMinutes;
+        if (minutes < 1) return "Last reply just now";
+        if (minutes < 60) return $"Last reply {(int)minutes} minute{((int)minutes == 1 ? "" : "s")} ago";
+        if (local.Date == DateTime.Today) return $"Last reply today at {local:h:mm tt}";
+        if (local.Date == DateTime.Today.AddDays(-1)) return $"Last reply yesterday at {local:h:mm tt}";
+        return local.Year == DateTime.Today.Year
+            ? $"Last reply {local:MMM d} at {local:h:mm tt}"
+            : $"Last reply {local:MMM d, yyyy}";
+    }
+
+    private void RenderMessage(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder __builder, ChatMessageDto message, bool compact, bool inThread)
+    {
+        var local = message.CreatedAt.ToLocalTime();
+                var mine = message.SenderId == _userId;
+                var msgId = message.Id;
+                <article @key="message.Id" class="sk-msg @(compact ? "compact" : null) @(inThread ? "inthread" : null) @(!inThread && _panel == "thread" && _threadParent?.Id == msgId ? "threaded" : null) @(message.IsPinned ? "pinned" : null) @(_editingId == msgId ? "editing" : null) @(_reactMessageId == msgId || _menuMessageId == msgId ? "active" : null)">
+                    @if (message.IsPinned)
+                    {
+                        <div class="sk-msg-pinned"><Icon Name="pin" Size="12" /> Pinned by you all</div>
+                    }
+                    <div class="sk-msg-gutter">
+                        @if (compact)
+                        {
+                            <span class="sk-msg-time-sm" title="@local.ToString("dddd, MMMM d 'at' h:mm:ss tt")">@local.ToString("h:mm")</span>
+                        }
+                        else
+                        {
+                            <span class="sk-av sk-av--36" style="background:@SlackText.AvatarColor(message.SenderId)">@SlackText.Initials(message.SenderName)</span>
+                        }
+                    </div>
+                    <div class="sk-msg-content">
+                        @if (!compact)
+                        {
+                            <div class="sk-msg-meta">
+                                <button type="button" class="sk-msg-author" @onclick="() => OpenAuthor(message.SenderId)">@message.SenderName</button>
+                                <span class="sk-msg-time" title="@local.ToString("dddd, MMMM d 'at' h:mm:ss tt")">@local.ToString("h:mm tt")</span>
+                            </div>
+                        }
+                        @if (_editingId == msgId)
+                        {
+                            <div class="sk-edit">
+                                <textarea @bind="_editDraft" @bind:event="oninput" @onkeydown="e => OnEditKey(e, msgId)" rows="2"></textarea>
+                                <div class="sk-edit-actions">
+                                    <button type="button" class="sk-btn sm" @onclick="CancelEdit">Cancel</button>
+                                    <button type="button" class="sk-btn sk-btn--primary sm" @onclick="() => SaveEditAsync(msgId)">Save</button>
+                                </div>
+                            </div>
+                        }
+                        else if (!string.IsNullOrWhiteSpace(message.Body) && message.Body != "Shared a file." && !(message.Body == "Shared a task." && message.LinkedTaskId is not null))
+                        {
+                            <div class="sk-msg-text">@SlackText.Render(message.Body, _mentionNames, _myName)</div>
+                        }
+                        @if (message.LinkedTaskId is Guid taskId)
+                        {
+                            <a class="sk-unfurl" href="@($"tasks?id={taskId}")">
+                                <span class="sk-unfurl-icon"><Icon Name="tasks" Size="18" /></span>
+                                <span>
+                                    <strong>@(message.LinkedTaskTitle ?? "Task")</strong>
+                                    <small>Task · Click to open in Tasks</small>
+                                </span>
+                            </a>
+                        }
+                        @if (message.Attachments.Count > 0)
+                        {
+                            <div class="sk-files">
+                                @foreach (var file in message.Attachments)
+                                {
+                                    var fileId = file.Id;
+                                    @if (file.Kind == "audio")
+                                    {
+                                        RenderClip(__builder, $"chat/attachments/{fileId}", AudioBars(fileId), 0, null, null);
+                                    }
+                                    else if (file.Kind == "image")
+                                    {
+                                        <button type="button" class="sk-thumb" title="@file.FileName" @onclick="() => _preview = file">
+                                            <img src="@($"chat/attachments/{fileId}")" alt="@file.FileName" loading="lazy" />
+                                        </button>
+                                    }
+                                    else if (file.Kind == "video")
+                                    {
+                                        <div class="sk-video"><video controls preload="metadata" src="@($"chat/attachments/{fileId}")"></video></div>
+                                    }
+                                    else
+                                    {
+                                        <div class="sk-filecard">
+                                            <span class="sk-filecard-icon @FileTone(file.FileName)"><Icon Name="file" Size="22" /></span>
+                                            <span class="sk-filecard-meta">
+                                                <strong>@file.FileName</strong>
+                                                <small>@FileType(file.FileName) · @FormatSize(file.Size)</small>
+                                            </span>
+                                            <a class="sk-iconbtn" href="@($"chat/attachments/{fileId}")" download="@file.FileName" title="Download"><Icon Name="download" Size="18" /></a>
+                                        </div>
+                                    }
+                                }
+                            </div>
+                        }
+                        @if (message.Reactions.Count > 0)
+                        {
+                            <div class="sk-reacts">
+                                @foreach (var reaction in message.Reactions)
+                                {
+                                    var emoji = reaction.Emoji;
+                                    <button type="button" class="sk-react @(reaction.Mine ? "mine" : null)" title="@(reaction.Mine ? "You reacted" : "React") with @emoji" @onclick="() => ToggleReactionAsync(msgId, emoji)">
+                                        <span class="sk-react-emoji">@emoji</span>
+                                        <span class="sk-react-count">@reaction.Count</span>
+                                    </button>
+                                }
+                                <button type="button" class="sk-react sk-react--add" title="Add reaction" @onclick:stopPropagation="true" @onclick="() => OpenReactionPicker(msgId, inThread)"><Icon Name="smiley-plus" Size="16" /></button>
+                            </div>
+                        }
+                        @if (!inThread && message.ReplyCount > 0)
+                        {
+                            <button type="button" class="sk-thread-bar" @onclick:stopPropagation="true" @onclick="() => OpenThreadAsync(msgId)">
+                                <span class="sk-thread-avs">
+                                    @foreach (var author in message.Authors)
+                                    {
+                                        <span class="sk-av sk-av--24" style="background:@SlackText.AvatarColor(author.Id)" title="@author.Name">@SlackText.Initials(author.Name)</span>
+                                    }
+                                </span>
+                                <span class="sk-thread-count">@message.ReplyCount @(message.ReplyCount == 1 ? "reply" : "replies")</span>
+                                <span class="sk-thread-last">@ThreadLastLabel(message.LastReplyAt)</span>
+                                <span class="sk-thread-view">View thread</span>
+                                <span class="sk-thread-chev"><Icon Name="chevron-right" Size="16" Stroke="2" /></span>
+                            </button>
+                        }
+                    </div>
+
+                    @if (_editingId != msgId)
+                    {
+                        <div class="sk-actions" @onclick:stopPropagation="true">
+                            @foreach (var quick in QuickReactions)
+                            {
+                                <button type="button" class="sk-act sk-act--emoji" title="React with @quick" @onclick="() => ToggleReactionAsync(msgId, quick)">@quick</button>
+                            }
+                            <button type="button" class="sk-act" title="Find another reaction" @onclick="() => OpenReactionPicker(msgId, inThread)"><Icon Name="smiley-plus" Size="18" /></button>
+                            @if (!inThread)
+                            {
+                                <button type="button" class="sk-act" title="Reply in thread" @onclick="() => OpenThreadAsync(msgId)"><Icon Name="thread" Size="18" /></button>
+                            }
+                            @if (IsDm && _canManage)
+                            {
+                                <button type="button" class="sk-act" title="Create a task from this message" @onclick="() => OpenCreateFromMessage(message)"><Icon Name="tasks" Size="18" /></button>
+                            }
+                            <button type="button" class="sk-act @(message.IsPinned ? "on" : null)" title="@(message.IsPinned ? "Un-pin from this conversation" : "Pin to this conversation")" @onclick="() => TogglePinAsync(msgId)"><Icon Name="pin" Size="18" /></button>
+                            <button type="button" class="sk-act" title="Copy text" @onclick="() => CopyAsync(message.Body)"><Icon Name="copy" Size="18" /></button>
+                            @if (mine || _canManage)
+                            {
+                                <button type="button" class="sk-act" title="More actions" @onclick="() => ToggleMenu(msgId)"><Icon Name="more-v" Size="18" /></button>
+                            }
+                            @if (_menuMessageId == msgId)
+                            {
+                                <div class="sk-menu sk-menu--msg">
+                                    @if (mine)
+                                    {
+                                        <button type="button" @onclick="() => StartEdit(message)"><Icon Name="edit" Size="16" /> Edit message</button>
+                                    }
+                                    <button type="button" @onclick="() => TogglePinAsync(msgId)"><Icon Name="pin" Size="16" /> @(message.IsPinned ? "Un-pin from conversation" : "Pin to conversation")</button>
+                                    <div class="sk-menu-sep"></div>
+                                    <button type="button" class="danger" @onclick="() => _confirmDeleteId = msgId"><Icon Name="trash" Size="16" /> Delete message…</button>
+                                </div>
+                            }
+                        </div>
+                    }
+                </article>
+    }
+
+    private void RenderClip(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder __builder, string src, int[] bars, int seconds, PendingClip? pending, Action? onRemove)
+    {
+        <div class="sk-clip @(pending is null ? null : "sk-clip--pending")" data-dur="@seconds">
+            <button type="button" class="sk-clip-play" title="Play" aria-label="Play audio clip">
+                <svg class="sk-clip-i-play" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4.8v10.4l8.4-5.2L7 4.8Z" fill="currentColor"/></svg>
+                <svg class="sk-clip-i-pause" viewBox="0 0 20 20" aria-hidden="true"><rect x="5.6" y="4.6" width="3" height="10.8" rx="1" fill="currentColor"/><rect x="11.4" y="4.6" width="3" height="10.8" rx="1" fill="currentColor"/></svg>
+            </button>
+            <span class="sk-clip-wave" title="Click to seek">
+                @foreach (var bar in bars)
+                {
+                    <i style="height:@(bar)px"></i>
+                }
+            </span>
+            <span class="sk-clip-time">@FormatClock(seconds)</span>
+            <button type="button" class="sk-clip-speed" title="Playback speed">1x</button>
+            @if (onRemove is not null)
+            {
+                <button type="button" class="sk-clip-remove" title="Remove clip" @onclick="onRemove"><Icon Name="close" Size="12" Stroke="2" /></button>
+            }
+            <audio class="clip-audio" preload="metadata" src="@src"></audio>
+        </div>
+    }
+
+    private void RenderMic(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder __builder, string target)
+    {
+        if (_recording && _recordTarget == target)
+        {
+            <span class="sk-recmic">
+                <span class="sk-recpop" role="status" aria-label="Recording audio clip">
+                    <span class="sk-recpop-wave" id="sk-rec-wave" aria-hidden="true">
+                        @for (var i = 0; i < 26; i++)
+                        {
+                            <i></i>
+                        }
+                    </span>
+                    <span class="sk-recpop-time" id="sk-rec-time">0:00</span>
+                    <button type="button" class="sk-recpop-close" title="Cancel recording" @onclick="CancelRecordingAsync"><Icon Name="close" Size="12" Stroke="2.4" /></button>
+                </span>
+                <button type="button" class="sk-recdone" title="Send audio clip" @onclick="SendRecordingAsync"><Icon Name="check" Size="18" Stroke="2.4" /></button>
+            </span>
+        }
+        else
+        {
+            <button type="button" class="sk-cbtn" title="Record audio clip" disabled="@(_recording)" @onclick="() => StartRecordingAsync(target)"><Icon Name="mic" Size="18" /></button>
+        }
+    }
+
+    private void OpenAuthor(string senderId)
+    {
+        if (senderId == _userId)
+        {
+            return;
+        }
+
+        var person = _people.FirstOrDefault(p => p.Id == senderId);
+        if (person is not null && (!IsDm || _dmUser?.Id != senderId))
+        {
+            Navigation.NavigateTo($"chat?dm={Uri.EscapeDataString(person.Email)}");
+            return;
+        }
+
+        _panel = "details";
+    }
+
+    private void CloseFloating()
+    {
+        _showEmoji = false;
+        _showPlus = false;
+        _reactMessageId = null;
+        _reactInThread = false;
+        _menuMessageId = null;
+        _showThreadEmoji = false;
+    }
+
+    private void ToggleMenu(Guid messageId)
+    {
+        _menuMessageId = _menuMessageId == messageId ? null : messageId;
+        _reactMessageId = null;
+    }
+
+    private void OpenSearchAsync()
+    {
+        _showSearch = !_showSearch;
+        if (_showSearch)
+        {
+            _focusSearch = true;
+        }
+        else
+        {
+            _search = "";
+        }
+    }
+
+    private void CloseSearch()
+    {
+        _search = "";
+        _showSearch = false;
+    }
+
+    private void OnSearchKey(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape")
+        {
+            CloseSearch();
+        }
     }
 
     private async Task OpenFilesAsync()
     {
-        _tab = "files";
+        if (_panel == "files")
+        {
+            _panel = null;
+            return;
+        }
+
+        _panel = "files";
         await using var scope = ScopeFactory.CreateAsyncScope();
         var chat = scope.ServiceProvider.GetRequiredService<IChatService>();
         _files = (await chat.GetFilesAsync(_conversationKey)).ToList();
@@ -684,7 +1552,13 @@
 
     private async Task OpenPinsAsync()
     {
-        _tab = "pins";
+        if (_panel == "pins")
+        {
+            _panel = null;
+            return;
+        }
+
+        _panel = "pins";
         await using var scope = ScopeFactory.CreateAsyncScope();
         var chat = scope.ServiceProvider.GetRequiredService<IChatService>();
         _pinned = (await chat.GetPinnedAsync(_conversationKey, _userId)).ToList();
@@ -699,16 +1573,13 @@
 
     private async Task TogglePinAsync(Guid messageId)
     {
+        _menuMessageId = null;
         try
         {
             await using var scope = ScopeFactory.CreateAsyncScope();
             var chat = scope.ServiceProvider.GetRequiredService<IChatService>();
             var updated = await chat.TogglePinAsync(messageId, _userId);
-            var index = _messages.FindIndex(m => m.Id == messageId);
-            if (index >= 0)
-            {
-                _messages[index] = updated;
-            }
+            ReplaceLocal(updated);
 
             _pinned = (await chat.GetPinnedAsync(_conversationKey, _userId)).ToList();
         }
@@ -718,8 +1589,75 @@
         }
     }
 
-    private Task ToggleClipAsync(Guid fileId) =>
-        JS.InvokeVoidAsync("expertex.toggleClip", $"clip-{fileId}").AsTask();
+    private void StartEdit(ChatMessageDto message)
+    {
+        _menuMessageId = null;
+        _editingId = message.Id;
+        _editDraft = message.Body;
+    }
+
+    private void CancelEdit()
+    {
+        _editingId = null;
+        _editDraft = "";
+    }
+
+    private async Task OnEditKey(KeyboardEventArgs args, Guid messageId)
+    {
+        if (args.Key == "Escape")
+        {
+            CancelEdit();
+        }
+        else if (args.Key == "Enter" && !args.ShiftKey)
+        {
+            await SaveEditAsync(messageId);
+        }
+    }
+
+    private async Task SaveEditAsync(Guid messageId)
+    {
+        try
+        {
+            await using var scope = ScopeFactory.CreateAsyncScope();
+            var chat = scope.ServiceProvider.GetRequiredService<IChatService>();
+            var updated = await chat.EditAsync(messageId, _userId, _editDraft, _canManage);
+            ReplaceLocal(updated);
+
+            CancelEdit();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private async Task DeleteAsync(Guid messageId)
+    {
+        _confirmDeleteId = null;
+        _menuMessageId = null;
+        try
+        {
+            await using var scope = ScopeFactory.CreateAsyncScope();
+            var chat = scope.ServiceProvider.GetRequiredService<IChatService>();
+            await chat.DeleteAsync(messageId, _userId, _canManage);
+            RemoveLocal(messageId);
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private async Task CopyAsync(string text)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("expertex.copyText", text);
+        }
+        catch
+        {
+        }
+    }
 
     private void OnMessagePosted(ChatMessageDto message)
     {
@@ -730,12 +1668,36 @@
 
         _ = InvokeAsync(() =>
         {
-            if (_messages.All(m => m.Id != message.Id))
+            if (message.ParentMessageId is null)
             {
-                _messages.Add(message);
-                _scrollPending = true;
+                if (_messages.All(m => m.Id != message.Id))
+                {
+                    _messages.Add(message);
+                    _scrollPending = true;
+                }
+
+                Unread.MarkRead(_userId, _conversationKey);
+            }
+            else if (_panel == "thread" && _threadParent?.Id == message.ParentMessageId && _threadReplies.All(r => r.Id != message.Id))
+            {
+                _threadReplies.Add(message);
+                _threadScrollPending = true;
             }
 
+            StateHasChanged();
+        });
+    }
+
+    private void OnMessageDeleted(Guid messageId, string conversationKey)
+    {
+        if (!string.Equals(conversationKey, _conversationKey, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _ = InvokeAsync(() =>
+        {
+            RemoveLocal(messageId);
             StateHasChanged();
         });
     }
@@ -755,12 +1717,23 @@
             _messages.Clear();
             _messages.AddRange(loaded);
             _pinned = (await chat.GetPinnedAsync(_conversationKey, _userId)).ToList();
+            if (_panel == "thread" && _threadParent is { } parent &&
+                (message.Id == parent.Id || message.ParentMessageId == parent.Id))
+            {
+                await ReloadThreadAsync(parent.Id);
+            }
+
             StateHasChanged();
         });
     }
 
     private async Task SendAsync()
     {
+        if (!_canSend)
+        {
+            return;
+        }
+
         _error = null;
         _sending = true;
         try
@@ -784,12 +1757,18 @@
                 }
             }
 
+            foreach (var clip in _pendingClips)
+            {
+                _ = SafeJsAsync("expertex.revokeUrl", clip.PreviewUrl);
+            }
+
             _draft = "";
             _pendingMedia.Clear();
             _pendingClips.Clear();
             _showMentions = false;
             _showEmoji = false;
             _showPlus = false;
+            _focusComposer = true;
         }
         catch (Exception ex)
         {
@@ -844,46 +1823,12 @@
         }
     }
 
-    private Task TogglePreviewAsync(string clipId) =>
-        JS.InvokeVoidAsync("expertex.toggleClip", $"preview-{clipId}").AsTask();
+    private Task<List<ChatMediaUpload>> SavePendingMediaAsync() => SaveMediaAsync(_pendingMedia);
 
-    private async Task LoadClipDurationsAsync()
-    {
-        var changed = false;
-        foreach (var file in _messages.SelectMany(m => m.Attachments).Where(a => a.Kind == "audio"))
-        {
-            if (_clipSeconds.ContainsKey(file.Id))
-            {
-                continue;
-            }
-
-            try
-            {
-                var seconds = await JS.InvokeAsync<int>("expertex.clipDuration", $"clip-{file.Id}");
-                if (seconds > 0)
-                {
-                    _clipSeconds[file.Id] = seconds;
-                    changed = true;
-                }
-            }
-            catch
-            {
-            }
-        }
-
-        if (changed)
-        {
-            StateHasChanged();
-        }
-    }
-
-    private string ClipClock(Guid id) =>
-        _clipSeconds.TryGetValue(id, out var seconds) ? FormatClock(seconds) : "0:00";
-
-    private async Task<List<ChatMediaUpload>> SavePendingMediaAsync()
+    private static async Task<List<ChatMediaUpload>> SaveMediaAsync(IEnumerable<IBrowserFile> files)
     {
         var uploads = new List<ChatMediaUpload>();
-        foreach (var file in _pendingMedia)
+        foreach (var file in files)
         {
             var temp = Path.Combine(Path.GetTempPath(), $"expertex-up-{Guid.NewGuid():N}{Path.GetExtension(file.Name)}");
             await using (var input = file.OpenReadStream(50 * 1024 * 1024))
@@ -898,99 +1843,121 @@
         return uploads;
     }
 
-    private async Task ToggleRecordingAsync()
+    private async Task StartRecordingAsync(string target)
     {
+        _showPlus = false;
         if (_recording)
         {
-            await StopRecordingAsync();
             return;
         }
 
-        await StartRecordingAsync();
-    }
+        if (_videoOpen)
+        {
+            await CancelVideoAsync();
+        }
 
-    private async Task StartRecordingAsync()
-    {
         _error = null;
-        _showPlus = false;
         try
         {
             await JS.InvokeVoidAsync("expertex.startAudio");
+            _recordTarget = target;
+            _recordPaused = false;
             _recording = true;
-            _recordSeconds = 0;
-            _recordBars = Enumerable.Repeat(12, 36).ToArray();
-            _recordCts?.Cancel();
-            _recordCts = new CancellationTokenSource();
-            _ = PollRecordingAsync(_recordCts.Token);
         }
         catch (Exception ex)
         {
-            _error = ex.Message.Contains("Permission", StringComparison.OrdinalIgnoreCase)
+            _error = ex.Message.Contains("Permission", StringComparison.OrdinalIgnoreCase) || ex.Message.Contains("NotAllowed", StringComparison.OrdinalIgnoreCase)
                 ? "Microphone permission is required to record an audio clip."
-                : ex.Message;
+                : ex.Message.Contains("NotFound", StringComparison.OrdinalIgnoreCase)
+                    ? "No microphone was found on this computer."
+                    : "Could not start recording.";
         }
     }
 
-    private async Task PollRecordingAsync(CancellationToken token)
+    private async Task TogglePauseRecordingAsync()
     {
-        while (!token.IsCancellationRequested)
+        try
         {
-            try
-            {
-                var state = await JS.InvokeAsync<AudioMeter>("expertex.audioState", token);
-                _recordSeconds = state.Seconds;
-                if (state.Bars is { Length: > 0 })
-                {
-                    _recordBars = state.Bars;
-                }
-
-                await InvokeAsync(StateHasChanged);
-                await Task.Delay(90, token);
-            }
-            catch (OperationCanceledException)
-            {
-                break;
-            }
-            catch
-            {
-                break;
-            }
+            _recordPaused = await JS.InvokeAsync<bool>("expertex.pauseAudio");
+        }
+        catch
+        {
         }
     }
 
     private async Task CancelRecordingAsync()
     {
-        _recordCts?.Cancel();
+        _recording = false;
+        _recordPaused = false;
+        await SafeJsAsync("expertex.cancelAudio");
+    }
+
+    private async Task<PendingClip?> FinishRecordingAsync()
+    {
         try
         {
-            await JS.InvokeVoidAsync("expertex.cancelAudio");
+            var result = await JS.InvokeAsync<RecordedClip>("expertex.stopAudio");
+            var ext = result.Mime.Contains("ogg", StringComparison.OrdinalIgnoreCase) ? ".ogg"
+                : result.Mime.Contains("mp4", StringComparison.OrdinalIgnoreCase) ? ".m4a"
+                : ".webm";
+            var temp = Path.Combine(Path.GetTempPath(), $"expertex-clip-{Guid.NewGuid():N}{ext}");
+            await File.WriteAllBytesAsync(temp, Convert.FromBase64String(result.Data));
+            var mime = string.IsNullOrWhiteSpace(result.Mime) ? "audio/webm" : result.Mime;
+            return new PendingClip(
+                Guid.NewGuid().ToString("N"),
+                new ChatMediaUpload($"Audio clip {DateTime.Now:HHmmss}{ext}", mime, temp),
+                result.Url,
+                Math.Max(1, result.Seconds),
+                result.Bars is { Length: > 0 } ? result.Bars : AudioBars(Guid.NewGuid()));
         }
-        catch
+        catch (Exception ex)
         {
+            _error = ex is JSException ? "Could not save the recording." : ex.Message;
+            await SafeJsAsync("expertex.cancelAudio");
+            return null;
         }
-
-        _recording = false;
+        finally
+        {
+            _recording = false;
+            _recordPaused = false;
+        }
     }
 
     private async Task StopRecordingAsync()
     {
-        _recordCts?.Cancel();
+        var target = _recordTarget;
+        var clip = await FinishRecordingAsync();
+        if (clip is null)
+        {
+            return;
+        }
+
+        if (target == "thread" && _threadParent is not null)
+        {
+            _threadClips.Add(clip);
+        }
+        else
+        {
+            _pendingClips.Add(clip);
+        }
+    }
+
+    private async Task SendRecordingAsync()
+    {
+        var target = _recordTarget;
+        var clip = await FinishRecordingAsync();
+        if (clip is null)
+        {
+            return;
+        }
+
         try
         {
-            var seconds = _recordSeconds;
-            var bars = _recordBars.Where((_, i) => i % 2 == 0).Select(bar => Math.Clamp(bar / 2, 4, 18)).ToArray();
-            var base64 = await JS.InvokeAsync<string>("expertex.stopAudio");
-            var bytes = Convert.FromBase64String(base64);
-            var temp = Path.Combine(Path.GetTempPath(), $"expertex-clip-{Guid.NewGuid():N}.webm");
-            await File.WriteAllBytesAsync(temp, bytes);
-            var id = Guid.NewGuid().ToString("N");
-            var previewUrl = await JS.InvokeAsync<string>("expertex.makePreview", id, base64, "audio/webm");
-            _pendingClips.Add(new PendingClip(
-                id,
-                new ChatMediaUpload($"Audio clip {DateTime.Now:HHmmss}.webm", "audio/webm", temp),
-                previewUrl,
-                seconds,
-                bars.Length == 0 ? AudioBars(Guid.NewGuid()) : bars));
+            await SendUploadsAsync(target, "", [clip.Upload]);
+            if (target == "thread")
+            {
+                _threadScrollPending = true;
+            }
         }
         catch (Exception ex)
         {
@@ -998,12 +1965,112 @@
         }
         finally
         {
-            _recording = false;
+            _ = SafeJsAsync("expertex.revokeUrl", clip.PreviewUrl);
+        }
+    }
+
+    private void OpenVideoClip(string target)
+    {
+        _showPlus = false;
+        if (_videoOpen || _recording)
+        {
+            return;
+        }
+
+        _error = null;
+        _videoTarget = target;
+        _videoState = "starting";
+        _videoSeconds = 0;
+        _videoOpen = true;
+        _videoOpenPending = true;
+    }
+
+    private async Task StartVideoAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("expertex.startVideo", "sk-vclip-live", "sk-vclip-review");
+            _videoState = "recording";
+        }
+        catch
+        {
+            _error = "Could not start recording the clip.";
+        }
+    }
+
+    private async Task StopVideoAsync()
+    {
+        try
+        {
+            _videoSeconds = await JS.InvokeAsync<int>("expertex.stopVideo", "sk-vclip-review");
+            _videoState = "recorded";
+        }
+        catch
+        {
+            _error = "Could not stop the recording.";
+        }
+    }
+
+    private void RetakeVideo() => _videoState = "preview";
+
+    private async Task CancelVideoAsync()
+    {
+        _videoOpen = false;
+        _videoOpenPending = false;
+        _videoState = "starting";
+        await SafeJsAsync("expertex.closeCamera");
+    }
+
+    private async Task SendVideoAsync()
+    {
+        if (_videoState != "recorded")
+        {
+            return;
+        }
+
+        _videoState = "sending";
+        string? temp = null;
+        try
+        {
+            var result = await JS.InvokeAsync<RecordedClip>("expertex.takeVideo");
+            var ext = result.Mime.Contains("mp4", StringComparison.OrdinalIgnoreCase) ? ".mp4" : ".webm";
+            temp = Path.Combine(Path.GetTempPath(), $"expertex-video-{Guid.NewGuid():N}{ext}");
+            await File.WriteAllBytesAsync(temp, Convert.FromBase64String(result.Data));
+            await SafeJsAsync("expertex.closeCamera");
+            _videoOpen = false;
+            var mime = string.IsNullOrWhiteSpace(result.Mime) ? "video/webm" : result.Mime;
+            await SendUploadsAsync(_videoTarget, "", [new ChatMediaUpload($"Video clip {DateTime.Now:HHmmss}{ext}", mime, temp)]);
+            if (_videoTarget == "thread")
+            {
+                _threadScrollPending = true;
+            }
+        }
+        catch (Exception ex)
+        {
+            _error = ex is JSException ? "Could not send the clip." : ex.Message;
+            if (_videoOpen)
+            {
+                _videoState = "recorded";
+            }
+        }
+        finally
+        {
+            if (temp is not null)
+            {
+                DeleteTemp(temp);
+            }
         }
     }
 
     private async Task OnComposerKey(KeyboardEventArgs args)
     {
+        if (args.Key == "Escape")
+        {
+            _showMentions = false;
+            CloseFloating();
+            return;
+        }
+
         if (args.Key == "Enter" && !args.ShiftKey)
         {
             if (_showMentions)
@@ -1020,17 +2087,23 @@
         }
     }
 
-    private void StartMention()
+    private async Task StartMentionAsync()
     {
         if (!_draft.EndsWith('@'))
         {
-            _draft += _draft.Length == 0 || _draft.EndsWith(' ') ? "@" : " @";
+            _draft += _draft.Length == 0 || _draft.EndsWith(' ') || _draft.EndsWith('\n') ? "@" : " @";
         }
 
         UpdateMentionState();
+        _focusComposer = true;
+        await Task.CompletedTask;
     }
 
-    private void MentionPerson() => InsertMention(_dmName);
+    private void MentionPerson()
+    {
+        _draft = string.IsNullOrWhiteSpace(_draft) ? $"@{_dmName} " : $"{_draft.TrimEnd()} @{_dmName} ";
+        _focusComposer = true;
+    }
 
     private void UpdateMentionState()
     {
@@ -1042,19 +2115,21 @@
         }
 
         _mentionQuery = _draft[(at + 1)..];
-        _showMentions = !_mentionQuery.Contains(' ') && MentionMatches().Any();
+        _showMentions = !_mentionQuery.Contains(' ') && !_mentionQuery.Contains('\n') && MentionMatches().Any();
     }
 
     private IEnumerable<PersonDto> MentionMatches() =>
         _people.Where(p =>
             string.IsNullOrWhiteSpace(_mentionQuery) ||
-            p.Name.Contains(_mentionQuery, StringComparison.OrdinalIgnoreCase));
+            p.Name.Contains(_mentionQuery, StringComparison.OrdinalIgnoreCase) ||
+            p.Email.Contains(_mentionQuery, StringComparison.OrdinalIgnoreCase));
 
     private void InsertMention(string name)
     {
         var at = _draft.LastIndexOf('@');
         _draft = at >= 0 ? $"{_draft[..at]}@{name} " : $"{_draft}@{name} ";
         _showMentions = false;
+        _focusComposer = true;
     }
 
     private void TogglePlus()
@@ -1066,131 +2141,29 @@
 
     private void ToggleEmoji()
     {
-        _showEmoji = !_showEmoji;
+        _showEmoji = !(_showEmoji && _reactMessageId is null);
         _showPlus = false;
         _reactMessageId = null;
     }
 
-    private void OpenReactionPicker(Guid messageId)
+    private void OpenReactionPicker(Guid messageId, bool inThread = false)
     {
-        _reactMessageId = messageId;
-        _showEmoji = true;
+        _reactMessageId = _reactMessageId == messageId && _reactInThread == inThread ? null : messageId;
+        _reactInThread = inThread;
+        _showThreadEmoji = false;
+        _menuMessageId = null;
+        _showEmoji = false;
         _showPlus = false;
     }
 
-    private void WrapDraft(string marker)
+    private async Task FormatAsync(string kind)
     {
-        _draft = string.IsNullOrWhiteSpace(_draft) ? $"{marker}{marker}" : $"{marker}{_draft}{marker}";
-    }
-
-    private void PrefixDraft(string prefix)
-    {
-        if (string.IsNullOrWhiteSpace(_draft))
+        try
         {
-            _draft = prefix;
-            return;
+            await JS.InvokeVoidAsync("expertex.formatComposer", _composerEl, kind);
         }
-
-        _draft = string.Join('\n', _draft.Split('\n').Select(line => line.StartsWith(prefix, StringComparison.Ordinal) ? line : prefix + line));
-    }
-
-    private RenderFragment RenderFormatted(string text) => builder =>
-    {
-        var seq = 0;
-        foreach (var piece in SplitFormat(text))
+        catch
         {
-            if (piece.Kind == "bold")
-            {
-                builder.OpenElement(seq++, "strong");
-                builder.AddContent(seq++, piece.Text);
-                builder.CloseElement();
-            }
-            else if (piece.Kind == "italic")
-            {
-                builder.OpenElement(seq++, "em");
-                builder.AddContent(seq++, piece.Text);
-                builder.CloseElement();
-            }
-            else if (piece.Kind == "underline")
-            {
-                builder.OpenElement(seq++, "u");
-                builder.AddContent(seq++, piece.Text);
-                builder.CloseElement();
-            }
-            else if (piece.Kind == "strike")
-            {
-                builder.OpenElement(seq++, "s");
-                builder.AddContent(seq++, piece.Text);
-                builder.CloseElement();
-            }
-            else if (piece.Kind == "code")
-            {
-                builder.OpenElement(seq++, "code");
-                builder.AddAttribute(seq++, "class", "chat-code");
-                builder.AddContent(seq++, piece.Text);
-                builder.CloseElement();
-            }
-            else
-            {
-                builder.AddContent(seq++, piece.Text);
-            }
-        }
-    };
-
-    private static IEnumerable<FormatPart> SplitFormat(string text)
-    {
-        if (string.IsNullOrEmpty(text))
-        {
-            yield break;
-        }
-
-        var markers = new (string Token, string Kind)[]
-        {
-            ("```", "code"),
-            ("**", "bold"),
-            ("__", "underline"),
-            ("~~", "strike"),
-            ("`", "code"),
-            ("_", "italic")
-        };
-
-        var index = 0;
-        while (index < text.Length)
-        {
-            var next = -1;
-            var chosenToken = "";
-            var chosenKind = "text";
-            foreach (var marker in markers)
-            {
-                var found = text.IndexOf(marker.Token, index, StringComparison.Ordinal);
-                if (found >= 0 && (next < 0 || found < next || (found == next && marker.Token.Length > chosenToken.Length)))
-                {
-                    next = found;
-                    chosenToken = marker.Token;
-                    chosenKind = marker.Kind;
-                }
-            }
-
-            if (next < 0)
-            {
-                yield return new FormatPart(text[index..], "text");
-                yield break;
-            }
-
-            if (next > index)
-            {
-                yield return new FormatPart(text[index..next], "text");
-            }
-
-            var close = text.IndexOf(chosenToken, next + chosenToken.Length, StringComparison.Ordinal);
-            if (close < 0)
-            {
-                yield return new FormatPart(text[next..], "text");
-                yield break;
-            }
-
-            yield return new FormatPart(text[(next + chosenToken.Length)..close], chosenKind);
-            index = close + chosenToken.Length;
         }
     }
 
@@ -1234,26 +2207,51 @@
         return $"{size / (1024.0 * 1024.0):0.#} MB";
     }
 
-    private void InsertLink()
+    private static string FileType(string fileName)
     {
-        _draft = string.IsNullOrWhiteSpace(_draft) ? "https://" : $"{_draft} https://";
+        var ext = Path.GetExtension(fileName).TrimStart('.').ToUpperInvariant();
+        return ext switch
+        {
+            "PDF" => "PDF",
+            "DOC" or "DOCX" => "Word Document",
+            "XLS" or "XLSX" or "CSV" => "Spreadsheet",
+            "PPT" or "PPTX" => "Presentation",
+            "ZIP" or "RAR" or "7Z" => "Zip",
+            "" => "File",
+            _ => ext
+        };
     }
+
+    private static string FileTone(string fileName) => Path.GetExtension(fileName).ToLowerInvariant() switch
+    {
+        ".pdf" => "tone-red",
+        ".doc" or ".docx" => "tone-blue",
+        ".xls" or ".xlsx" or ".csv" => "tone-green",
+        ".ppt" or ".pptx" => "tone-orange",
+        ".png" or ".jpg" or ".jpeg" or ".gif" or ".webp" => "tone-purple",
+        _ => "tone-gray"
+    };
 
     private async Task UseEmojiAsync(string emoji)
     {
         if (_reactMessageId is Guid messageId)
         {
-            await ToggleReactionAsync(messageId, emoji);
             _reactMessageId = null;
-            _showEmoji = false;
+            _reactInThread = false;
+            await ToggleReactionAsync(messageId, emoji);
             return;
         }
 
-        _draft += emoji;
         _showEmoji = false;
+        try
+        {
+            await JS.InvokeVoidAsync("expertex.insertComposer", _composerEl, emoji);
+        }
+        catch
+        {
+            _draft += emoji;
+        }
     }
-
-    private Task QuickReactAsync(Guid messageId) => ToggleReactionAsync(messageId, "👍");
 
     private async Task ToggleReactionAsync(Guid messageId, string emoji)
     {
@@ -1262,11 +2260,7 @@
             await using var scope = ScopeFactory.CreateAsyncScope();
             var chat = scope.ServiceProvider.GetRequiredService<IChatService>();
             var updated = await chat.ToggleReactionAsync(messageId, _userId, emoji);
-            var index = _messages.FindIndex(m => m.Id == messageId);
-            if (index >= 0)
-            {
-                _messages[index] = updated;
-            }
+            ReplaceLocal(updated);
         }
         catch (Exception ex)
         {
@@ -1286,9 +2280,16 @@
             ProjectId = _projects.FirstOrDefault()?.Id ?? Guid.Empty,
             AssigneeId = _dmUser.Id
         };
-        _showTasks = false;
         _showPlus = false;
         _showTaskForm = true;
+    }
+
+    private void OpenCreateFromMessage(ChatMessageDto message)
+    {
+        OpenCreateForPerson();
+        var plain = SlackText.Plain(message.Body);
+        _form.Title = plain.Length > 80 ? plain[..80] : plain;
+        _form.Description = $"From a message by {message.SenderName}:\n\n{message.Body}";
     }
 
     private void CloseForm() => _showTaskForm = false;
@@ -1302,7 +2303,10 @@
             var tasks = scope.ServiceProvider.GetRequiredService<ITaskService>();
             var created = await tasks.CreateTaskAsync(_form, _userId, _canManage);
             CloseForm();
-            await LoadConversationAsync();
+            if (_dmUser is not null)
+            {
+                _personTasks = (await tasks.GetBoardAsync(new TaskBoardFilter { AssigneeId = _dmUser.Id }, _userId)).ToList();
+            }
 
             var chat = scope.ServiceProvider.GetRequiredService<IChatService>();
             await chat.SendAsync(_conversationKey, _userId, $"@{_dmName} I assigned you a new task.", created);
@@ -1313,77 +2317,24 @@
         }
     }
 
-    private IEnumerable<BodyPart> SplitMentions(string body)
-    {
-        if (string.IsNullOrEmpty(body))
-        {
-            yield break;
-        }
-
-        var names = _people.Select(p => p.Name).Where(n => !string.IsNullOrWhiteSpace(n)).OrderByDescending(n => n.Length).ToList();
-        var index = 0;
-        while (index < body.Length)
-        {
-            var next = -1;
-            string? match = null;
-            foreach (var name in names)
-            {
-                var token = "@" + name;
-                var found = body.IndexOf(token, index, StringComparison.OrdinalIgnoreCase);
-                if (found >= 0 && (next < 0 || found < next))
-                {
-                    next = found;
-                    match = token;
-                }
-            }
-
-            if (next < 0 || match is null)
-            {
-                yield return new BodyPart(body[index..], false);
-                yield break;
-            }
-
-            if (next > index)
-            {
-                yield return new BodyPart(body[index..next], false);
-            }
-
-            yield return new BodyPart(body.Substring(next, match.Length), true);
-            index = next + match.Length;
-        }
-    }
-
     private static string DayLabel(DateTime day)
     {
         var today = DateTime.Today;
         if (day == today) return "Today";
         if (day == today.AddDays(-1)) return "Yesterday";
-        return day.ToString("dddd, MMMM d");
+        return day.Year == today.Year ? day.ToString("dddd, MMMM d'th'").Replace("1th", "1st").Replace("2th", "2nd").Replace("3th", "3rd").Replace("11st", "11th").Replace("12nd", "12th").Replace("13rd", "13th") : day.ToString("MMMM d, yyyy");
     }
 
     private static string DisplayName(ApplicationUser user) =>
         string.IsNullOrWhiteSpace(user.DisplayName) ? user.Email ?? "User" : user.DisplayName;
 
-    private static string Initials(string name)
+    private sealed class RecordedClip
     {
-        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length == 0)
-        {
-            return "U";
-        }
-
-        return parts.Length == 1
-            ? parts[0][..1].ToUpperInvariant()
-            : $"{parts[0][0]}{parts[^1][0]}".ToUpperInvariant();
-    }
-
-    private sealed record BodyPart(string Text, bool IsMention);
-    private sealed record FormatPart(string Text, string Kind);
-
-    private sealed class AudioMeter
-    {
+        public string Data { get; set; } = "";
+        public string Mime { get; set; } = "";
         public int Seconds { get; set; }
         public int[] Bars { get; set; } = [];
+        public string Url { get; set; } = "";
     }
 
     private sealed record PendingClip(

@@ -1,169 +1,369 @@
 @inherits LayoutComponentBase
+@inject TaskBoardNotifier TaskChanges
 @inject NavigationManager Navigation
 @inject IServiceScopeFactory ScopeFactory
 @inject AuthenticationStateProvider AuthState
 @inject PresenceTracker Presence
 @inject ChatBroadcaster Broadcaster
+@inject UnreadTracker Unread
 @inject IJSRuntime JS
 @implements IDisposable
 
 <AuthorizeView>
     <Authorized>
-        <div class="app-shell @(IsChatPage() ? "theme-chat" : IsTasksPage() ? "theme-tasks" : "theme-app")">
-            <header class="app-topbar">
-                <div class="top-history">
-                    <button type="button" title="Back" @onclick="GoBack">
-                        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                    </button>
-                    <button type="button" title="Forward" @onclick="GoForward">
-                        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4.5 13 10l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                    </button>
-                    <button type="button" title="History" @onclick="GoHome">
-                        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 6.8V10l2.2 1.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-                    </button>
+        <div class="sk-app" @onclick="CloseMenus">
+            <header class="sk-top">
+                <div class="sk-top-left">
+                    <button type="button" class="sk-top-btn" title="Back" @onclick="GoBack"><Icon Name="back" Size="18" /></button>
+                    <button type="button" class="sk-top-btn" title="Forward" @onclick="GoForward"><Icon Name="forward" Size="18" /></button>
+                    <button type="button" class="sk-top-btn" title="History" @onclick="GoHome"><Icon Name="history" Size="18" /></button>
                 </div>
-                <label class="app-topbar-search">
-                    <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M13.2 13.2 17 17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-                    <input @bind="_peopleQuery" @bind:event="oninput" placeholder="Search @ProductInfo.Name" />
-                </label>
-                <div class="profile-slot">
-                    <button type="button" class="profile-btn" title="@_displayName" @onclick="() => _menuOpen = !_menuOpen">
-                        <span class="presence-avatar">
-                            <span class="avatar">@GetInitials(_displayName)</span>
-                            <span class="presence online"></span>
-                        </span>
+                <div class="sk-top-search @(_searchOpen ? "open" : null)" @onclick:stopPropagation="true">
+                    <button type="button" class="sk-top-search-btn" @onclick="OpenSearch">
+                        <Icon Name="search" Size="16" />
+                        <span>Search @ProductInfo.Name</span>
+                        <kbd>Ctrl K</kbd>
                     </button>
-                    @if (_menuOpen)
+                    @if (_searchOpen)
                     {
-                        <div class="profile-menu">
-                            <strong>@_displayName</strong>
-                            <span>@_email</span>
-                            <a href="Account/Manage" @onclick="() => _menuOpen = false">Account</a>
-                            <form action="Account/Logout" method="post">
-                                <AntiforgeryToken />
-                                <input type="hidden" name="ReturnUrl" value="" />
-                                <button type="submit">Log out</button>
-                            </form>
+                        <div class="sk-jump">
+                            <div class="sk-jump-input">
+                                <Icon Name="search" Size="18" />
+                                <input id="sk-jump-input" @bind="_query" @bind:event="oninput" @onkeydown="OnSearchKey" placeholder="Search for channels, people and lists" autocomplete="off" />
+                                <button type="button" class="sk-iconbtn sm" title="Close" @onclick="CloseMenus"><Icon Name="close" Size="16" /></button>
+                            </div>
+                            <div class="sk-jump-list">
+                                @{ var results = SearchResults().ToList(); var index = 0; }
+                                @if (results.Count == 0)
+                                {
+                                    <div class="sk-jump-empty">No matches for “@_query”</div>
+                                }
+                                @foreach (var group in results.GroupBy(r => r.Group))
+                                {
+                                    <div class="sk-jump-head">@group.Key</div>
+                                    @foreach (var item in group)
+                                    {
+                                        var href = item.Href;
+                                        var active = index == 0;
+                                        index++;
+                                        <button type="button" class="sk-jump-item @(active ? "on" : null)" @onclick="() => Go(href)">
+                                            @if (item.Kind == "person")
+                                            {
+                                                <span class="sk-av sk-av--20" style="background:@SlackText.AvatarColor(item.Key)">@SlackText.Initials(item.Title)<i class="sk-dot @(Presence.IsOnline(item.Key) ? "on" : "off")"></i></span>
+                                            }
+                                            else
+                                            {
+                                                <Icon Name="@item.Icon" Size="16" />
+                                            }
+                                            <strong>@item.Title</strong>
+                                            <small>@item.Hint</small>
+                                            @if (active)
+                                            {
+                                                <kbd>Enter</kbd>
+                                            }
+                                        </button>
+                                    }
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+                <div class="sk-top-right" @onclick:stopPropagation="true">
+                    <button type="button" class="sk-top-btn" title="Help" @onclick="() => { _helpOpen = !_helpOpen; _menuOpen = false; }"><Icon Name="help" Size="18" /></button>
+                    @if (_helpOpen)
+                    {
+                        <div class="sk-menu sk-menu--help">
+                            <div class="sk-menu-title">Keyboard shortcuts</div>
+                            <div class="sk-kbd-row"><span>Jump to a conversation</span><kbd>Ctrl K</kbd></div>
+                            <div class="sk-kbd-row"><span>Send message</span><kbd>Enter</kbd></div>
+                            <div class="sk-kbd-row"><span>New line</span><kbd>Shift Enter</kbd></div>
+                            <div class="sk-kbd-row"><span>Bold / Italic</span><kbd>Ctrl B / I</kbd></div>
+                            <div class="sk-kbd-row"><span>Close menus</span><kbd>Esc</kbd></div>
                         </div>
                     }
                 </div>
             </header>
 
-            <div class="app-body">
-                <aside class="rail">
-                    <a class="rail-workspace" href="" title="@ProductInfo.Name">
+            <div class="sk-body">
+                <nav class="sk-rail">
+                    <a class="sk-ws" href="" title="@ProductInfo.Name">
                         <img src="brand/logo-icon-on-dark.svg" alt="" />
                     </a>
-                    <nav class="rail-nav">
-                        <NavLink href="" Match="NavLinkMatch.All">
-                            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 8.5 10 3.5l6.5 5V16a1 1 0 0 1-1 1h-4v-4.2H8.5V17h-4a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
-                            <span>Home</span>
+                    <div class="sk-rail-nav">
+                        <NavLink class="sk-rail-item" href="" Match="NavLinkMatch.All">
+                            <span class="sk-rail-icon"><Icon Name="@(IsPage("") ? "home-fill" : "home")" Size="20" /></span>
+                            <span class="sk-rail-label">Home</span>
                         </NavLink>
-                        <NavLink href="chat">
-                            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5.5h12a1 1 0 0 1 1 1V13a1 1 0 0 1-1 1H8.2L4.5 16.5V6.5a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
-                            <span>DMs</span>
-                        </NavLink>
-                        <NavLink href="tasks">
-                            <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="3.5" width="12" height="13" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7 8.2h6M7 11.2h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-                            <span>Tasks</span>
-                        </NavLink>
-                        <NavLink href="reviews">
-                            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4.5h8l2 2.2V15.5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7.5 10.2 9.2 11.8 12.8 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                            <span>Review</span>
-                        </NavLink>
-                        <AuthorizeView Roles="@AppRoles.Owner" Context="ownerRail">
-                            <NavLink href="admin">
-                                <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="2.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 3.4v1.6M10 15v1.6M3.4 10h1.6M15 10h1.6M5.2 5.2l1.1 1.1M13.7 13.7l1.1 1.1M14.8 5.2l-1.1 1.1M6.3 13.7l-1.1 1.1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-                                <span>Admin</span>
-                            </NavLink>
-                        </AuthorizeView>
-                    </nav>
-                    <div class="rail-me">
-                        <span class="presence-avatar">
-                            <span class="avatar">@GetInitials(_displayName)</span>
-                            <span class="presence online"></span>
-                        </span>
-                    </div>
-                </aside>
-
-                <aside class="sidebar">
-                    <div class="sidebar-head">
-                        <strong>@ProductInfo.Name</strong>
-                    </div>
-
-                    @if (IsTasksPage())
-                    {
-                        <div class="sidebar-section">
-                            <div class="nav-label">Home</div>
-                            <a class="channel-link @(IsTasksView(null) ? "active" : null)" href="tasks">All tasks</a>
-                            <a class="channel-link @(IsTasksView("mine") ? "active" : null)" href="tasks?view=mine">My tasks</a>
-                            <a class="channel-link @(IsTasksView("overdue") ? "active" : null)" href="tasks?view=overdue">Overdue</a>
-                        </div>
-                        <div class="sidebar-section">
-                            <div class="nav-label">Lists</div>
-                            @foreach (var project in FilteredProjects())
-                            {
-                                <a class="channel-link @(IsProject(project.Id) ? "active" : null)" href="@($"tasks?project={project.Id}")">@project.Name</a>
-                            }
-                        </div>
-                    }
-                    else
-                    {
-                        <input class="sidebar-search" @bind="_peopleQuery" @bind:event="oninput" placeholder="Find a conversation..." />
-                        @if (_starred.Count > 0)
-                        {
-                            <div class="sidebar-section">
-                                <div class="nav-label">Starred</div>
-                                @foreach (var star in _starred)
+                        <NavLink class="sk-rail-item" href="dms">
+                            <span class="sk-rail-icon">
+                                <Icon Name="dms" Size="20" />
+                                @if (_dmUnread > 0)
                                 {
-                                    <a class="channel-link @(star.Active ? "active" : null)" href="@star.Href">
-                                        @if (star.IsChannel)
-                                        {
-                                            <span class="hash">#</span>
-                                            <span>@star.Name</span>
-                                        }
-                                        else
-                                        {
-                                            <span class="presence-avatar">
-                                                <span class="avatar sm">@star.Initials</span>
-                                                <span class="presence @(Presence.IsOnline(star.UserId) ? "online" : "offline")"></span>
-                                            </span>
-                                            <span class="dm-name">@star.Name</span>
-                                        }
-                                    </a>
+                                    <b class="sk-badge">@(_dmUnread > 99 ? "99+" : _dmUnread.ToString())</b>
                                 }
+                            </span>
+                            <span class="sk-rail-label">DMs</span>
+                        </NavLink>
+                        <NavLink class="sk-rail-item" href="activity">
+                            <span class="sk-rail-icon">
+                                <Icon Name="bell" Size="20" />
+                                @if (_mentions > 0)
+                                {
+                                    <b class="sk-badge">@_mentions</b>
+                                }
+                            </span>
+                            <span class="sk-rail-label">Activity</span>
+                        </NavLink>
+                        <NavLink class="sk-rail-item" href="later">
+                            <span class="sk-rail-icon"><Icon Name="later" Size="20" /></span>
+                            <span class="sk-rail-label">Later</span>
+                        </NavLink>
+                        <NavLink class="sk-rail-item" href="tasks">
+                            <span class="sk-rail-icon"><Icon Name="tasks" Size="20" /></span>
+                            <span class="sk-rail-label">Tasks</span>
+                        </NavLink>
+                        <NavLink class="sk-rail-item" href="reviews">
+                            <span class="sk-rail-icon"><Icon Name="review" Size="20" /></span>
+                            <span class="sk-rail-label">Reviews</span>
+                        </NavLink>
+                        @if (_isOwner)
+                        {
+                            <NavLink class="sk-rail-item" href="admin">
+                                <span class="sk-rail-icon"><Icon Name="shield" Size="20" /></span>
+                                <span class="sk-rail-label">Admin</span>
+                            </NavLink>
+                        }
+                    </div>
+                    <div class="sk-rail-bottom" @onclick:stopPropagation="true">
+                        <button type="button" class="sk-rail-plus" title="Create new" @onclick="() => { _createOpen = !_createOpen; _menuOpen = false; }"><Icon Name="plus" Size="18" Stroke="1.8" /></button>
+                        @if (_createOpen)
+                        {
+                            <div class="sk-menu sk-menu--rail sk-menu--create">
+                                <div class="sk-menu-title">Create</div>
+                                <button type="button" @onclick="StartNewMessage"><Icon Name="compose" Size="16" /> Message</button>
+                                @if (_canManage)
+                                {
+                                    <button type="button" @onclick="OpenNewChannel"><Icon Name="hash" Size="16" /> Channel</button>
+                                }
+                                <button type="button" @onclick='() => Go("tasks")'><Icon Name="tasks" Size="16" /> Task</button>
                             </div>
                         }
-                        <div class="sidebar-section">
-                            <div class="nav-label">Channels</div>
-                            <a class="channel-link @(IsChannel("general") ? "active" : null)" href="chat?channel=general">
-                                <span class="hash">#</span>
-                                <span>general</span>
-                            </a>
+                        <button type="button" class="sk-rail-me" title="@_displayName" @onclick="() => { _menuOpen = !_menuOpen; _createOpen = false; }">
+                            <span class="sk-av sk-av--36" style="background:@SlackText.AvatarColor(_userId)">@SlackText.Initials(_displayName)<i class="sk-dot on"></i></span>
+                        </button>
+                        @if (_menuOpen)
+                        {
+                            <div class="sk-menu sk-menu--rail sk-menu--me">
+                                <div class="sk-me-head">
+                                    <span class="sk-av sk-av--36" style="background:@SlackText.AvatarColor(_userId)">@SlackText.Initials(_displayName)</span>
+                                    <div>
+                                        <strong>@_displayName</strong>
+                                        <span><i class="sk-dot on"></i> Active</span>
+                                    </div>
+                                </div>
+                                <div class="sk-menu-sep"></div>
+                                <a href="Account/Manage" @onclick="CloseMenus"><Icon Name="user" Size="16" /> Profile</a>
+                                <a href="Account/Manage" @onclick="CloseMenus"><Icon Name="settings" Size="16" /> Preferences</a>
+                                <div class="sk-menu-sep"></div>
+                                <form action="Account/Logout" method="post">
+                                    <AntiforgeryToken />
+                                    <input type="hidden" name="ReturnUrl" value="" />
+                                    <button type="submit"><Icon Name="logout" Size="16" /> Sign out of @ProductInfo.Name</button>
+                                </form>
+                            </div>
+                        }
+                    </div>
+                </nav>
+
+                <div class="sk-window">
+                    <aside class="sk-side">
+                        <div class="sk-side-head">
+                            <button type="button" class="sk-side-ws" @onclick='() => Go("")'>
+                                <span>@ProductInfo.Name</span>
+                                <Icon Name="chevron-down" Size="14" Stroke="2" />
+                            </button>
+                            <div class="sk-side-tools">
+                                <button type="button" class="sk-side-tool @(_filterUnread ? "on" : null)" title="Filter: show unreads only" @onclick="() => _filterUnread = !_filterUnread"><Icon Name="filter" Size="18" /></button>
+                                <button type="button" class="sk-side-tool sk-side-compose" title="New message" @onclick:stopPropagation="true" @onclick="StartNewMessage"><Icon Name="compose" Size="18" /></button>
+                            </div>
                         </div>
-                        <div class="sidebar-section">
-                            <div class="nav-label">Direct messages</div>
-                            @foreach (var person in FilteredPeople())
+
+                        <div class="sk-side-scroll">
+                            @if (IsTasksPage())
                             {
-                                <a class="channel-link dm-link @(IsDm(person.Email) ? "active" : null)" href="@($"chat?dm={Uri.EscapeDataString(person.Email)}")">
-                                    <span class="presence-avatar">
-                                        <span class="avatar sm">@person.Initials</span>
-                                        <span class="presence @(Presence.IsOnline(person.Id) ? "online" : "offline")"></span>
-                                    </span>
-                                    <span class="dm-name">@person.Name</span>
-                                </a>
+                                <div class="sk-side-group">
+                                    <a class="sk-side-item @(IsTasksView(null) ? "active" : null)" href="tasks"><Icon Name="board" Size="16" /><span>All tasks</span></a>
+                                    <a class="sk-side-item @(IsTasksView("mine") ? "active" : null)" href="tasks?view=mine"><Icon Name="user" Size="16" /><span>My tasks</span></a>
+                                    <a class="sk-side-item @(IsTasksView("overdue") ? "active" : null)" href="tasks?view=overdue"><Icon Name="flag" Size="16" /><span>Overdue</span></a>
+                                </div>
+                                <div class="sk-side-section">
+                                    <button type="button" class="sk-side-toggle" @onclick='() => Toggle("lists")'>
+                                        <Icon Name="@(IsCollapsed("lists") ? "caret-right" : "caret-down")" Size="14" />
+                                        <span>Lists</span>
+                                    </button>
+                                    @if (!IsCollapsed("lists"))
+                                    {
+                                        @foreach (var project in _projects)
+                                        {
+                                            <a class="sk-side-item @(IsProject(project.Id) ? "active" : null)" href="@($"tasks?project={project.Id}")">
+                                                <Icon Name="tasks" Size="16" />
+                                                <span>@project.Name</span>
+                                                @if (project.OpenTaskCount > 0)
+                                                {
+                                                    <em class="sk-side-count" title="@($"{project.OpenTaskCount} open {(project.OpenTaskCount == 1 ? "task" : "tasks")}")">@project.OpenTaskCount</em>
+                                                }
+                                            </a>
+                                        }
+                                    }
+                                </div>
+                                <div class="sk-side-group">
+                                    <a class="sk-side-item" href="chat?channel=general"><Icon Name="back" Size="16" /><span>Back to messages</span></a>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="sk-side-group">
+                                    <a class="sk-side-item @(IsPage("activity") ? "active" : null)" href="activity"><Icon Name="at" Size="16" /><span>Mentions &amp; reactions</span>@if (_mentions > 0){<b class="sk-pill">@_mentions</b>}</a>
+                                    <a class="sk-side-item @(IsPage("threads") ? "active" : null)" href="threads"><Icon Name="thread" Size="16" /><span>Threads</span></a>
+                                    <a class="sk-side-item @(IsPage("later") ? "active" : null)" href="later"><Icon Name="later" Size="16" /><span>Later</span></a>
+                                    <a class="sk-side-item @(IsPage("dms") ? "active" : null)" href="dms"><Icon Name="dms" Size="16" /><span>Direct messages</span></a>
+                                    <a class="sk-side-item" href="tasks?view=mine"><Icon Name="tasks" Size="16" /><span>My tasks</span></a>
+                                </div>
+
+                                @if (_starred.Count > 0)
+                                {
+                                    <div class="sk-side-section">
+                                        <button type="button" class="sk-side-toggle" @onclick='() => Toggle("starred")'>
+                                            <Icon Name="@(IsCollapsed("starred") ? "caret-right" : "caret-down")" Size="14" />
+                                            <span>Starred</span>
+                                        </button>
+                                        @foreach (var star in _starred.Where(s => !IsCollapsed("starred") || s.Active))
+                                        {
+                                            var unread = Unread.Unread(_userId, star.Key);
+                                            if (_filterUnread && unread == 0 && !star.Active) continue;
+                                            <a class="sk-side-item @(star.Active ? "active" : null) @(unread > 0 ? "unread" : null)" href="@star.Href">
+                                                @if (star.IsChannel)
+                                                {
+                                                    <Icon Name="hash" Size="16" />
+                                                }
+                                                else
+                                                {
+                                                    <span class="sk-av sk-av--20" style="background:@SlackText.AvatarColor(star.UserId)">@star.Initials<i class="sk-dot @(Presence.IsOnline(star.UserId) ? "on" : "off")"></i></span>
+                                                }
+                                                <span>@star.Name</span>
+                                                @if (unread > 0 && !star.IsChannel)
+                                                {
+                                                    <b class="sk-pill">@unread</b>
+                                                }
+                                            </a>
+                                        }
+                                    </div>
+                                }
+
+                                <div class="sk-side-section">
+                                    <button type="button" class="sk-side-toggle" @onclick='() => Toggle("channels")'>
+                                        <Icon Name="@(IsCollapsed("channels") ? "caret-right" : "caret-down")" Size="14" />
+                                        <span>Channels</span>
+                                    </button>
+                                    @foreach (var channel in Channels())
+                                    {
+                                        var unread = Unread.Unread(_userId, channel.Key);
+                                        var mentions = Unread.Mentions(_userId, channel.Key);
+                                        if ((IsCollapsed("channels") || _filterUnread) && unread == 0 && !channel.Active) continue;
+                                        <a class="sk-side-item @(channel.Active ? "active" : null) @(unread > 0 ? "unread" : null)" href="@channel.Href">
+                                            <Icon Name="hash" Size="16" />
+                                            <span>@channel.Name</span>
+                                            @if (mentions > 0)
+                                            {
+                                                <b class="sk-pill">@mentions</b>
+                                            }
+                                        </a>
+                                    }
+                                    @if (!IsCollapsed("channels") && _canManage)
+                                    {
+                                        <button type="button" class="sk-side-item sk-side-add" @onclick:stopPropagation="true" @onclick="OpenNewChannel">
+                                            <span class="sk-side-addicon"><Icon Name="plus" Size="14" Stroke="1.8" /></span>
+                                            <span>Add channels</span>
+                                        </button>
+                                    }
+                                </div>
+
+                                <div class="sk-side-section">
+                                    <button type="button" class="sk-side-toggle" @onclick='() => Toggle("dms")'>
+                                        <Icon Name="@(IsCollapsed("dms") ? "caret-right" : "caret-down")" Size="14" />
+                                        <span>Direct messages</span>
+                                    </button>
+                                    @foreach (var person in _people)
+                                    {
+                                        var key = ChatKeys.Direct(_userId, person.Id);
+                                        var unread = Unread.Unread(_userId, key);
+                                        var active = IsDm(person.Email);
+                                        if ((IsCollapsed("dms") || _filterUnread) && unread == 0 && !active) continue;
+                                        <a class="sk-side-item sk-side-dm @(active ? "active" : null) @(unread > 0 ? "unread" : null)" href="@($"chat?dm={Uri.EscapeDataString(person.Email)}")">
+                                            <span class="sk-av sk-av--20" style="background:@SlackText.AvatarColor(person.Id)">@person.Initials<i class="sk-dot @(Presence.IsOnline(person.Id) ? "on" : "off")"></i></span>
+                                            <span>@person.Name</span>
+                                            @if (unread > 0)
+                                            {
+                                                <b class="sk-pill">@unread</b>
+                                            }
+                                        </a>
+                                    }
+                                    @if (!IsCollapsed("dms") && _isOwner)
+                                    {
+                                        <a class="sk-side-item sk-side-add" href="admin">
+                                            <span class="sk-side-addicon"><Icon Name="plus" Size="14" Stroke="1.8" /></span>
+                                            <span>Add teammates</span>
+                                        </a>
+                                    }
+                                </div>
                             }
                         </div>
-                    }
-                </aside>
+                    </aside>
 
-                <div class="app-main">
-                    <main class="content @(IsChatPage() ? "content-chat" : IsTasksPage() ? "content-tasks" : null)">
-                        @Body
+                    <main class="sk-main @(IsChatPage() ? "sk-main--chat" : null) @(IsTasksPage() ? "sk-main--tasks" : null)">
+                        @if (!IsChatPage())
+                        {
+                            <header class="sk-phead">
+                                <div class="sk-phead-title">
+                                    <Icon Name="@PageIcon()" Size="18" Stroke="1.8" />
+                                    <h1>@GetTitle()</h1>
+                                </div>
+                                <span class="sk-phead-sub">@GetSubtitle()</span>
+                            </header>
+                        }
+                        <div class="sk-page @(IsChatPage() ? "sk-page--chat" : null) @(IsTasksPage() ? "sk-page--tasks" : null)">
+                            @Body
+                        </div>
                     </main>
                 </div>
             </div>
         </div>
+
+        @if (_channelFormOpen)
+        {
+            <div class="sk-modal-overlay" @onclick="() => _channelFormOpen = false">
+                <div class="sk-modal" @onclick:stopPropagation="true">
+                    <header><h2>Create a channel</h2><button type="button" class="sk-iconbtn" @onclick="() => _channelFormOpen = false"><Icon Name="close" Size="18" /></button></header>
+                    <p class="sk-muted">Channels are where your team communicates. Each channel also gets its own task list.</p>
+                    <label class="sk-field">
+                        <span>Name</span>
+                        <span class="sk-input-hash"><Icon Name="hash" Size="16" /><input @bind="_channelName" @bind:event="oninput" placeholder="e.g. plan-budget" maxlength="80" /></span>
+                    </label>
+                    <label class="sk-field">
+                        <span>Description <em>(optional)</em></span>
+                        <input @bind="_channelDescription" placeholder="What is this channel about?" maxlength="300" />
+                    </label>
+                    @if (!string.IsNullOrWhiteSpace(_channelError))
+                    {
+                        <div class="sk-alert">@_channelError</div>
+                    }
+                    <footer>
+                        <button type="button" class="sk-btn" @onclick="() => _channelFormOpen = false">Cancel</button>
+                        <button type="button" class="sk-btn sk-btn--primary" disabled="@string.IsNullOrWhiteSpace(_channelName)" @onclick="CreateChannelAsync">Create</button>
+                    </footer>
+                </div>
+            </div>
+        }
     </Authorized>
     <NotAuthorized>
         @Body
@@ -180,30 +380,86 @@
     private string _userId = "";
     private string _displayName = "User";
     private string _email = "";
-    private string _peopleQuery = "";
+    private string _query = "";
+    private string _channelName = "";
+    private string _channelDescription = "";
+    private string? _channelError;
     private bool _menuOpen;
+    private bool _helpOpen;
+    private bool _createOpen;
+    private bool _searchOpen;
+    private bool _focusSearch;
+    private bool _filterUnread;
+    private bool _channelFormOpen;
     private bool _joined;
+    private bool _canManage;
+    private bool _isOwner;
+    private int _dmUnread;
+    private int _mentions;
+    private DotNetObjectReference<MainLayout>? _selfRef;
+    private readonly HashSet<string> _collapsed = [];
     private List<PersonItem> _people = [];
     private List<ProjectDto> _projects = [];
     private List<StarItem> _starred = [];
-
-    private IEnumerable<PersonItem> FilteredPeople() =>
-        _people.Where(p => string.IsNullOrWhiteSpace(_peopleQuery)
-            || p.Name.Contains(_peopleQuery, StringComparison.OrdinalIgnoreCase)
-            || p.Email.Contains(_peopleQuery, StringComparison.OrdinalIgnoreCase));
-
-    private IEnumerable<ProjectDto> FilteredProjects() =>
-        _projects.Where(p => string.IsNullOrWhiteSpace(_peopleQuery) || p.Name.Contains(_peopleQuery, StringComparison.OrdinalIgnoreCase));
 
     protected override async Task OnInitializedAsync()
     {
         Navigation.LocationChanged += OnLocationChanged;
         Presence.Changed += OnPresenceChanged;
         Broadcaster.StarsChanged += OnStarsChanged;
+        Unread.Changed += OnUnreadChanged;
+        TaskChanges.Changed += OnTasksChanged;
         await LoadPeopleAsync();
     }
 
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && !string.IsNullOrEmpty(_userId))
+        {
+            _selfRef = DotNetObjectReference.Create(this);
+            try
+            {
+                await JS.InvokeVoidAsync("expertex.bindShortcuts", _selfRef);
+            }
+            catch
+            {
+            }
+        }
+
+        if (_focusSearch)
+        {
+            _focusSearch = false;
+            await JS.InvokeVoidAsync("expertex.focusId", "sk-jump-input");
+        }
+    }
+
+    [JSInvokable]
+    public Task OpenJumpFromShortcut() => InvokeAsync(() =>
+    {
+        OpenSearch();
+        StateHasChanged();
+    });
+
+    [JSInvokable]
+    public Task CloseFromShortcut() => InvokeAsync(() =>
+    {
+        CloseMenus();
+        StateHasChanged();
+    });
+
     private void OnPresenceChanged() => InvokeAsync(StateHasChanged);
+
+    private void OnUnreadChanged() => InvokeAsync(() =>
+    {
+        RefreshCounts();
+        StateHasChanged();
+    });
+
+    private void OnTasksChanged() => InvokeAsync(async () =>
+    {
+        await LoadProjectsAsync();
+        StateHasChanged();
+    });
 
     private void OnStarsChanged() => InvokeAsync(async () =>
     {
@@ -211,11 +467,148 @@
         StateHasChanged();
     });
 
+    private void RefreshCounts()
+    {
+        _dmUnread = Unread.TotalDirectUnread(_userId);
+        _mentions = Unread.TotalMentions(_userId);
+    }
+
     private Task GoBack() => JS.InvokeVoidAsync("history.back").AsTask();
 
     private Task GoForward() => JS.InvokeVoidAsync("history.forward").AsTask();
 
     private void GoHome() => Navigation.NavigateTo("");
+
+    private void Go(string href)
+    {
+        CloseMenus();
+        Navigation.NavigateTo(href);
+    }
+
+    private void CloseMenus()
+    {
+        _menuOpen = false;
+        _helpOpen = false;
+        _createOpen = false;
+        _searchOpen = false;
+        _query = "";
+    }
+
+    private void OpenSearch()
+    {
+        _menuOpen = false;
+        _helpOpen = false;
+        _createOpen = false;
+        _searchOpen = true;
+        _focusSearch = true;
+    }
+
+    private void StartNewMessage()
+    {
+        OpenSearch();
+    }
+
+    private void OpenNewChannel()
+    {
+        CloseMenus();
+        _channelName = "";
+        _channelDescription = "";
+        _channelError = null;
+        _channelFormOpen = true;
+    }
+
+    private async Task CreateChannelAsync()
+    {
+        _channelError = null;
+        try
+        {
+            await using var scope = ScopeFactory.CreateAsyncScope();
+            var tasks = scope.ServiceProvider.GetRequiredService<ITaskService>();
+            var created = await tasks.CreateProjectAsync(_channelName.Trim(), _channelDescription.Trim(), _userId, _canManage);
+            _projects = (await tasks.GetProjectsAsync()).ToList();
+            _channelFormOpen = false;
+            Navigation.NavigateTo($"chat?channel={SlackText.Slug(created.Name)}");
+        }
+        catch (Exception ex)
+        {
+            _channelError = ex.Message;
+        }
+    }
+
+    private void Toggle(string section)
+    {
+        if (!_collapsed.Remove(section))
+        {
+            _collapsed.Add(section);
+        }
+    }
+
+    private bool IsCollapsed(string section) => _collapsed.Contains(section);
+
+    private void OnSearchKey(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape")
+        {
+            CloseMenus();
+            return;
+        }
+
+        if (args.Key == "Enter")
+        {
+            var first = SearchResults().FirstOrDefault();
+            if (first is not null)
+            {
+                Go(first.Href);
+            }
+        }
+    }
+
+    private IEnumerable<SearchItem> SearchResults()
+    {
+        var q = _query.Trim().TrimStart('#', '@');
+        bool Match(string text) => q.Length == 0 || text.Contains(q, StringComparison.OrdinalIgnoreCase);
+
+        foreach (var channel in Channels().Where(c => Match(c.Name)).Take(6))
+        {
+            yield return new SearchItem("Channels", "channel", channel.Name, "Channel", channel.Href, "hash", channel.Key);
+        }
+
+        foreach (var person in _people.Where(p => Match(p.Name) || Match(p.Email)).Take(8))
+        {
+            yield return new SearchItem("People", "person", person.Name, person.Email, $"chat?dm={Uri.EscapeDataString(person.Email)}", "user", person.Id);
+        }
+
+        foreach (var project in _projects.Where(p => Match(p.Name)).Take(5))
+        {
+            yield return new SearchItem("Task lists", "list", project.Name, $"{project.OpenTaskCount} open", $"tasks?project={project.Id}", "board", project.Id.ToString());
+        }
+
+        var pages = new (string Name, string Href, string Icon)[]
+        {
+            ("Home", "", "home"), ("Direct messages", "dms", "dms"), ("Activity", "activity", "bell"),
+            ("Threads", "threads", "thread"), ("Later", "later", "later"), ("Tasks", "tasks", "tasks"), ("My tasks", "tasks?view=mine", "tasks"), ("Reviews", "reviews", "review")
+        };
+        foreach (var page in pages.Where(p => q.Length > 0 && Match(p.Name)))
+        {
+            yield return new SearchItem("Pages", "page", page.Name, "Go to", page.Href, page.Icon, page.Href);
+        }
+    }
+
+    private IEnumerable<ChannelItem> Channels()
+    {
+        yield return new ChannelItem("general", "chat?channel=general", ChatKeys.General, IsChannel(null));
+        var seen = new HashSet<string>(StringComparer.Ordinal) { "general" };
+        foreach (var project in _projects.OrderBy(p => p.Name))
+        {
+            var slug = SlackText.Slug(project.Name);
+            if (!seen.Add(slug))
+            {
+                continue; // a project called "General" (or a duplicate name) maps onto the existing channel
+            }
+
+            yield return new ChannelItem(slug, $"chat?channel={slug}", ChatKeys.Project(project.Id), IsChannel(slug));
+        }
+    }
 
     private async Task LoadPeopleAsync()
     {
@@ -231,6 +624,10 @@
         _userId = user.Id;
         _displayName = string.IsNullOrWhiteSpace(user.DisplayName) ? user.Email ?? "User" : user.DisplayName;
         _email = user.Email ?? "";
+        var roles = await userManager.GetRolesAsync(user);
+        _isOwner = roles.Contains(AppRoles.Owner);
+        _canManage = _isOwner || roles.Contains(AppRoles.TeamLead);
+        Unread.RegisterName(_userId, _displayName);
         if (!_joined)
         {
             Presence.Join(_userId);
@@ -240,13 +637,13 @@
         var people = new List<PersonItem>();
         foreach (var member in userManager.Users.OrderBy(u => u.DisplayName).ToList())
         {
-            if (string.Equals(member.Email, _email, StringComparison.OrdinalIgnoreCase))
+            if (member.Id == _userId)
             {
                 continue;
             }
 
             var name = string.IsNullOrWhiteSpace(member.DisplayName) ? member.Email ?? "User" : member.DisplayName;
-            people.Add(new PersonItem(member.Id, name, member.Email ?? "", GetInitials(name)));
+            people.Add(new PersonItem(member.Id, name, member.Email ?? "", SlackText.Initials(name)));
         }
 
         _people = people;
@@ -254,6 +651,7 @@
         var tasks = scope.ServiceProvider.GetRequiredService<ITaskService>();
         _projects = (await tasks.GetProjectsAsync()).ToList();
         await LoadStarsAsync();
+        RefreshCounts();
     }
 
     private async Task LoadStarsAsync()
@@ -269,9 +667,14 @@
         var stars = new List<StarItem>();
         foreach (var key in keys)
         {
-            if (key == ChatKeys.General)
+            if (ChatKeys.IsChannel(key))
             {
-                stars.Add(new StarItem("general", "chat?channel=general", true, "", "", IsChannel("general")));
+                var channel = Channels().FirstOrDefault(c => c.Key == key);
+                if (channel is not null)
+                {
+                    stars.Add(new StarItem(key, channel.Name, channel.Href, true, "", "", channel.Active));
+                }
+
                 continue;
             }
 
@@ -281,13 +684,7 @@
                 continue;
             }
 
-            stars.Add(new StarItem(
-                person.Name,
-                $"chat?dm={Uri.EscapeDataString(person.Email)}",
-                false,
-                person.Id,
-                person.Initials,
-                IsDm(person.Email)));
+            stars.Add(new StarItem(key, person.Name, $"chat?dm={Uri.EscapeDataString(person.Email)}", false, person.Id, person.Initials, IsDm(person.Email)));
         }
 
         _starred = stars;
@@ -295,12 +692,10 @@
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => InvokeAsync(async () =>
     {
-        if (IsTasksPage())
-        {
-            await LoadProjectsAsync();
-        }
-
+        CloseMenus();
+        await LoadProjectsAsync();
         await LoadStarsAsync();
+        RefreshCounts();
         StateHasChanged();
     });
 
@@ -311,17 +706,13 @@
         _projects = (await tasks.GetProjectsAsync()).ToList();
     }
 
-    private bool IsChatPage()
-    {
-        var path = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
-        return path.Equals("chat", StringComparison.OrdinalIgnoreCase);
-    }
+    private string CurrentPath() => Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
 
-    private bool IsTasksPage()
-    {
-        var path = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
-        return path.Equals("tasks", StringComparison.OrdinalIgnoreCase);
-    }
+    private bool IsPage(string path) => CurrentPath().Equals(path, StringComparison.OrdinalIgnoreCase);
+
+    private bool IsChatPage() => IsPage("chat");
+
+    private bool IsTasksPage() => IsPage("tasks");
 
     private bool IsTasksView(string? view)
     {
@@ -345,7 +736,7 @@
         return query.TryGetValue("project", out var value) && Guid.TryParse(value, out var id) && id == projectId;
     }
 
-    private bool IsChannel(string channel)
+    private bool IsChannel(string? slug)
     {
         if (!IsChatPage())
         {
@@ -353,14 +744,19 @@
         }
 
         var query = GetQuery();
-        return !query.ContainsKey("dm") &&
-               (!query.TryGetValue("channel", out var value) || string.Equals(value, channel, StringComparison.OrdinalIgnoreCase));
+        if (query.ContainsKey("dm"))
+        {
+            return false;
+        }
+
+        var current = query.TryGetValue("channel", out var value) && !string.IsNullOrWhiteSpace(value) ? value.ToLowerInvariant() : "general";
+        return current == (slug ?? "general");
     }
 
     private bool IsDm(string email)
     {
         var query = GetQuery();
-        return query.TryGetValue("dm", out var value) &&
+        return IsChatPage() && query.TryGetValue("dm", out var value) &&
                string.Equals(value, email, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -371,10 +767,23 @@
             .ToDictionary(k => k.Key, v => v.Value.ToString(), StringComparer.OrdinalIgnoreCase);
     }
 
+    private string PageIcon() => CurrentPath().Split('/')[0].ToLowerInvariant() switch
+    {
+        "" => "home",
+        "tasks" => "tasks",
+        "dms" => "dms",
+        "activity" => "bell",
+        "later" => "later",
+        "reviews" => "review",
+        "admin" => "shield",
+        "account" => "user",
+        _ => "home"
+    };
+
     private string GetTitle()
     {
-        var path = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
-        if (string.IsNullOrWhiteSpace(path))
+        var path = CurrentPath();
+        if (path.Length == 0)
         {
             return "Home";
         }
@@ -400,43 +809,38 @@
             return "Tasks";
         }
 
-        return path.Split('/')[0] switch
+        return path.Split('/')[0].ToLowerInvariant() switch
         {
+            "dms" => "Direct messages",
+            "activity" => "Activity",
+            "threads" => "Threads",
+            "later" => "Later",
             "reviews" => "Reviews",
             "admin" => "Admin",
-            "Account" => "Account",
+            "account" => "Account",
             _ => ProductInfo.Name
         };
     }
 
-    private string GetSubtitle()
+    private string GetSubtitle() => CurrentPath().Split('/')[0].ToLowerInvariant() switch
     {
-        if (IsTasksPage())
-        {
-            return "Board";
-        }
-
-        return ProductInfo.Name;
-    }
-
-    private static string GetInitials(string name)
-    {
-        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length == 0)
-        {
-            return "U";
-        }
-
-        return parts.Length == 1
-            ? parts[0][..1].ToUpperInvariant()
-            : $"{parts[0][0]}{parts[^1][0]}".ToUpperInvariant();
-    }
+        "" => DateTime.Now.ToString("dddd, MMMM d"),
+        "tasks" => "Board",
+        "activity" => "Mentions and messages for you",
+        "later" => "Starred conversations and pinned messages",
+        "dms" => $"{_people.Count} teammates",
+        "reviews" => "Pull requests and AI review",
+        _ => ""
+    };
 
     public void Dispose()
     {
         Navigation.LocationChanged -= OnLocationChanged;
         Presence.Changed -= OnPresenceChanged;
         Broadcaster.StarsChanged -= OnStarsChanged;
+        Unread.Changed -= OnUnreadChanged;
+        TaskChanges.Changed -= OnTasksChanged;
+        _selfRef?.Dispose();
         if (_joined)
         {
             Presence.Leave(_userId);
@@ -444,5 +848,7 @@
     }
 
     private sealed record PersonItem(string Id, string Name, string Email, string Initials);
-    private sealed record StarItem(string Name, string Href, bool IsChannel, string UserId, string Initials, bool Active);
+    private sealed record StarItem(string Key, string Name, string Href, bool IsChannel, string UserId, string Initials, bool Active);
+    private sealed record ChannelItem(string Name, string Href, string Key, bool Active);
+    private sealed record SearchItem(string Group, string Kind, string Title, string Hint, string Href, string Icon, string Key);
 }

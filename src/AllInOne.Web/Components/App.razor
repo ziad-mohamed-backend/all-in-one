@@ -7,8 +7,12 @@
     <base href="/" />
     <ResourcePreloader />
     <link rel="icon" type="image/png" href="brand/favicon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,400;0,700;0,900;1,400&display=swap" />
     <link rel="stylesheet" href="@Assets["app.css"]" />
     <link rel="stylesheet" href="@Assets["workspace.css"]" />
+    <link rel="stylesheet" href="@Assets["slack.css"]" />
     <link rel="stylesheet" href="@Assets["AllInOne.Web.styles.css"]" />
     <ImportMap />
     <HeadOutlet @rendermode="PageRenderMode" />
@@ -30,117 +34,401 @@
                 requestAnimationFrame(go);
                 setTimeout(go, 40);
             },
-            _recorder: null,
-            _chunks: [],
-            _stream: null,
-            _analyser: null,
-            _audioCtx: null,
-            _startedAt: 0,
+            // ---- Slack-style audio clip recorder (inline bar inside the composer) ----
+            _audio: null,
+            _fmt: (s) => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); },
+            _toBase64: (blob) => new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => { const r = String(reader.result || ""); resolve(r.slice(r.indexOf(",") + 1)); };
+                reader.onerror = () => reject(reader.error || "Could not read the recording.");
+                reader.readAsDataURL(blob);
+            }),
+            _pickMime: (kind) => {
+                const list = kind === "video"
+                    ? ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm", "video/mp4"]
+                    : ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"];
+                if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return "";
+                return list.find((t) => MediaRecorder.isTypeSupported(t)) || "";
+            },
+            _audioElapsed: (a) => {
+                if (!a) return 0;
+                const running = a.paused ? 0 : (performance.now() - a.resumedAt);
+                return (a.accumulated + running) / 1000;
+            },
             startAudio: async () => {
-                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                const recorder = new MediaRecorder(stream);
-                const ctx = new AudioContext();
-                const source = ctx.createMediaStreamSource(stream);
-                const analyser = ctx.createAnalyser();
-                analyser.fftSize = 256;
-                source.connect(analyser);
-                window.expertex._stream = stream;
-                window.expertex._recorder = recorder;
-                window.expertex._audioCtx = ctx;
-                window.expertex._analyser = analyser;
-                window.expertex._startedAt = Date.now();
-                window.expertex._chunks = [];
-                window.expertex._levels = Array(36).fill(12);
-                recorder.ondataavailable = (e) => { if (e.data.size) window.expertex._chunks.push(e.data); };
-                recorder.start();
-            },
-            audioState: () => {
-                const analyser = window.expertex._analyser;
-                const count = 36;
-                if (!window.expertex._levels) window.expertex._levels = Array(count).fill(12);
-                if (analyser) {
-                    const data = new Uint8Array(analyser.fftSize);
-                    analyser.getByteTimeDomainData(data);
-                    let sum = 0;
-                    for (let i = 0; i < data.length; i++) {
-                        const v = (data[i] - 128) / 128;
-                        sum += v * v;
+                window.expertex.cancelAudio();
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+                const mime = window.expertex._pickMime("audio");
+                const recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+                const a = { stream, recorder, chunks: [], levels: [], ctx: null, analyser: null, raf: 0, paused: false, accumulated: 0, resumedAt: performance.now(), lastSample: 0 };
+                try {
+                    const Ctx = window.AudioContext || window.webkitAudioContext;
+                    if (Ctx) {
+                        a.ctx = new Ctx();
+                        const source = a.ctx.createMediaStreamSource(stream);
+                        a.analyser = a.ctx.createAnalyser();
+                        a.analyser.fftSize = 512;
+                        a.analyser.smoothingTimeConstant = 0.6;
+                        source.connect(a.analyser);
                     }
-                    const rms = Math.sqrt(sum / data.length);
-                    const height = Math.max(12, Math.min(32, Math.round(12 + rms * 110)));
-                    window.expertex._levels.push(height);
-                    if (window.expertex._levels.length > count) window.expertex._levels.shift();
-                }
-                const elapsed = window.expertex._startedAt ? Math.floor((Date.now() - window.expertex._startedAt) / 1000) : 0;
-                return { seconds: elapsed, bars: window.expertex._levels.slice() };
+                } catch { a.analyser = null; }
+                recorder.ondataavailable = (e) => { if (e.data && e.data.size) a.chunks.push(e.data); };
+                recorder.start(250);
+                window.expertex._audio = a;
+                const data = a.analyser ? new Uint8Array(a.analyser.fftSize) : null;
+                const tick = (now) => {
+                    if (window.expertex._audio !== a) return;
+                    let level = 0;
+                    if (data && !a.paused) {
+                        a.analyser.getByteTimeDomainData(data);
+                        let sum = 0;
+                        for (let i = 0; i < data.length; i++) { const v = (data[i] - 128) / 128; sum += v * v; }
+                        level = Math.min(1, Math.sqrt(sum / data.length) * 4.2);
+                    } else if (!a.paused) {
+                        level = 0.15 + Math.random() * 0.25;
+                    }
+                    if (!a.paused && now - a.lastSample > 70) { a.lastSample = now; a.levels.push(level); }
+                    const wave = document.getElementById("sk-rec-wave");
+                    if (wave) {
+                        const bars = wave.children;
+                        const n = bars.length;
+                        for (let i = 0; i < n; i++) {
+                            const v = a.levels[a.levels.length - n + i];
+                            bars[i].style.height = (v === undefined ? 3 : Math.max(3, Math.round(3 + v * 21))) + "px";
+                        }
+                    }
+                    const time = document.getElementById("sk-rec-time");
+                    if (time) time.textContent = window.expertex._fmt(window.expertex._audioElapsed(a));
+                    if (!a.paused && window.expertex._audioElapsed(a) >= 600 && recorder.state === "recording") { a.accumulated += performance.now() - a.resumedAt; a.paused = true; recorder.pause(); }
+                    a.raf = requestAnimationFrame(tick);
+                };
+                a.raf = requestAnimationFrame(tick);
             },
-            cleanupAudio: () => {
-                window.expertex._stream?.getTracks().forEach((t) => t.stop());
-                window.expertex._audioCtx?.close();
-                window.expertex._recorder = null;
-                window.expertex._stream = null;
-                window.expertex._analyser = null;
-                window.expertex._audioCtx = null;
-                window.expertex._startedAt = 0;
-                window.expertex._levels = null;
+            pauseAudio: () => {
+                const a = window.expertex._audio;
+                if (!a) return false;
+                if (!a.paused && a.recorder.state === "recording") {
+                    a.accumulated += performance.now() - a.resumedAt;
+                    a.paused = true;
+                    a.recorder.pause();
+                } else if (a.paused && a.recorder.state === "paused") {
+                    a.resumedAt = performance.now();
+                    a.paused = false;
+                    a.recorder.resume();
+                }
+                return a.paused;
+            },
+            _releaseAudio: (a) => {
+                if (!a) return;
+                cancelAnimationFrame(a.raf);
+                try { a.stream.getTracks().forEach((t) => t.stop()); } catch { }
+                try { if (a.ctx && a.ctx.state !== "closed") a.ctx.close(); } catch { }
+                if (window.expertex._audio === a) window.expertex._audio = null;
             },
             cancelAudio: () => {
-                const recorder = window.expertex._recorder;
-                if (recorder && recorder.state !== "inactive") recorder.stop();
-                window.expertex.cleanupAudio();
+                const a = window.expertex._audio;
+                if (!a) return;
+                a.recorder.ondataavailable = null;
+                a.recorder.onstop = null;
+                try { if (a.recorder.state !== "inactive") a.recorder.stop(); } catch { }
+                window.expertex._releaseAudio(a);
             },
             stopAudio: () => new Promise((resolve, reject) => {
-                const recorder = window.expertex._recorder;
-                if (!recorder) { reject("No recording"); return; }
-                recorder.onstop = async () => {
-                    const blob = new Blob(window.expertex._chunks, { type: recorder.mimeType || "audio/webm" });
-                    window.expertex.cleanupAudio();
-                    const buffer = await blob.arrayBuffer();
-                    const bytes = new Uint8Array(buffer);
-                    let binary = "";
-                    bytes.forEach((b) => binary += String.fromCharCode(b));
-                    resolve(btoa(binary));
+                const a = window.expertex._audio;
+                if (!a) { reject("No recording is in progress."); return; }
+                const seconds = Math.max(1, Math.round(window.expertex._audioElapsed(a)));
+                a.recorder.onstop = async () => {
+                    try {
+                        const type = (a.recorder.mimeType || "audio/webm").split(";")[0];
+                        const blob = new Blob(a.chunks, { type });
+                        window.expertex._releaseAudio(a);
+                        const levels = a.levels.length ? a.levels : [0.2];
+                        const count = 42, bars = [];
+                        for (let i = 0; i < count; i++) {
+                            const from = Math.floor(i * levels.length / count), to = Math.max(from + 1, Math.floor((i + 1) * levels.length / count));
+                            let peak = 0;
+                            for (let j = from; j < to && j < levels.length; j++) peak = Math.max(peak, levels[j]);
+                            bars.push(Math.max(4, Math.min(28, Math.round(4 + peak * 24))));
+                        }
+                        const data = await window.expertex._toBase64(blob);
+                        resolve({ data, mime: type, seconds, bars, url: URL.createObjectURL(blob) });
+                    } catch (e) { window.expertex._releaseAudio(a); reject(String(e)); }
                 };
-                recorder.stop();
+                try { a.recorder.requestData(); } catch { }
+                a.recorder.stop();
             }),
-            toggleClip: (id) => {
-                const audio = document.getElementById(id);
+            // ---- Slack Clips video recorder ----
+            _video: null,
+            openCamera: async (liveId) => {
+                window.expertex.closeCamera();
+                const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: true });
+                const v = { stream, recorder: null, chunks: [], blob: null, url: null, raf: 0, startedAt: 0, seconds: 0 };
+                window.expertex._video = v;
+                const live = document.getElementById(liveId);
+                if (live) { live.srcObject = stream; live.muted = true; try { await live.play(); } catch { } }
+            },
+            startVideo: (liveId, reviewId) => {
+                const v = window.expertex._video;
+                if (!v) throw new Error("Camera is not open.");
+                if (v.url) { URL.revokeObjectURL(v.url); v.url = null; }
+                v.blob = null; v.chunks = [];
+                const review = document.getElementById(reviewId);
+                if (review) { review.pause(); review.removeAttribute("src"); review.load(); }
+                const live = document.getElementById(liveId);
+                if (live && live.srcObject !== v.stream) { live.srcObject = v.stream; live.play().catch(() => { }); }
+                const mime = window.expertex._pickMime("video");
+                v.recorder = mime ? new MediaRecorder(v.stream, { mimeType: mime }) : new MediaRecorder(v.stream);
+                v.recorder.ondataavailable = (e) => { if (e.data && e.data.size) v.chunks.push(e.data); };
+                v.recorder.start(250);
+                v.startedAt = performance.now();
+                const tick = () => {
+                    if (window.expertex._video !== v || !v.recorder || v.recorder.state !== "recording") return;
+                    const s = (performance.now() - v.startedAt) / 1000;
+                    const t = document.getElementById("sk-vclip-time");
+                    if (t) t.textContent = window.expertex._fmt(s);
+                    if (s >= 300) { window.expertex.stopVideo(reviewId); return; }
+                    v.raf = requestAnimationFrame(tick);
+                };
+                v.raf = requestAnimationFrame(tick);
+            },
+            stopVideo: (reviewId) => new Promise((resolve) => {
+                const v = window.expertex._video;
+                if (!v || !v.recorder || v.recorder.state === "inactive") { resolve(v ? v.seconds : 0); return; }
+                cancelAnimationFrame(v.raf);
+                v.seconds = Math.max(1, Math.round((performance.now() - v.startedAt) / 1000));
+                v.recorder.onstop = () => {
+                    const type = (v.recorder.mimeType || "video/webm").split(";")[0];
+                    v.blob = new Blob(v.chunks, { type });
+                    v.url = URL.createObjectURL(v.blob);
+                    const review = document.getElementById(reviewId);
+                    if (review) { review.src = v.url; review.load(); }
+                    resolve(v.seconds);
+                };
+                v.recorder.stop();
+            }),
+            takeVideo: async () => {
+                const v = window.expertex._video;
+                if (!v || !v.blob) throw new Error("Record a clip first.");
+                const data = await window.expertex._toBase64(v.blob);
+                return { data, mime: v.blob.type || "video/webm", seconds: v.seconds };
+            },
+            closeCamera: () => {
+                const v = window.expertex._video;
+                if (!v) return;
+                cancelAnimationFrame(v.raf);
+                if (v.recorder) { v.recorder.ondataavailable = null; v.recorder.onstop = null; try { if (v.recorder.state !== "inactive") v.recorder.stop(); } catch { } }
+                try { v.stream.getTracks().forEach((t) => t.stop()); } catch { }
+                if (v.url) URL.revokeObjectURL(v.url);
+                document.querySelectorAll("video.sk-vclip-live").forEach((el) => { el.srcObject = null; });
+                window.expertex._video = null;
+            },
+            disposeMedia: () => {
+                window.expertex.cancelAudio();
+                window.expertex.closeCamera();
+                document.querySelectorAll(".sk-clip audio").forEach((el) => { try { el.pause(); } catch { } });
+            },
+            revokeUrl: (url) => { try { if (url && url.startsWith("blob:")) URL.revokeObjectURL(url); } catch { } },
+            // ---- Slack audio clip player (event delegation, survives Blazor re-renders) ----
+            _clipBound: false,
+            _clipDuration: (audio) => {
+                const d = audio.duration;
+                if (Number.isFinite(d) && d > 0) return d;
+                const fallback = Number(audio.closest(".sk-clip")?.dataset.dur || 0);
+                return fallback > 0 ? fallback : 0;
+            },
+            _clipPaint: (clip) => {
+                const audio = clip.querySelector("audio");
                 if (!audio) return;
-                const mark = (el, on) => el?.closest(".slack-audio, .composer-clip")?.classList.toggle("playing", on);
-                document.querySelectorAll("audio.clip-audio").forEach((el) => {
-                    if (el !== audio) {
-                        el.pause();
-                        mark(el, false);
+                const duration = window.expertex._clipDuration(audio);
+                const ratio = duration > 0 ? Math.min(1, audio.currentTime / duration) : 0;
+                const bars = clip.querySelectorAll(".sk-clip-wave i");
+                const n = bars.length;
+                for (let i = 0; i < n; i++) bars[i].classList.toggle("played", (i + 0.5) / n <= ratio);
+                const time = clip.querySelector(".sk-clip-time");
+                const active = !audio.paused || audio.currentTime > 0.05;
+                if (time) time.textContent = window.expertex._fmt(active && !audio.ended ? audio.currentTime : duration);
+                clip.classList.toggle("playing", !audio.paused && !audio.ended);
+            },
+            _clipPeaks: async (clip) => {
+                const audio = clip.querySelector("audio");
+                if (!audio || clip._peaks || !audio.src) return;
+                clip._peaks = true;
+                try {
+                    const Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+                    if (!Ctx) return;
+                    const buffer = await (await fetch(audio.src, { credentials: "same-origin" })).arrayBuffer();
+                    const ctx = new Ctx(1, 44100, 44100);
+                    const decoded = await ctx.decodeAudioData(buffer);
+                    const raw = decoded.getChannelData(0);
+                    const bars = clip.querySelectorAll(".sk-clip-wave i");
+                    const n = bars.length, size = Math.floor(raw.length / n) || 1;
+                    const peaks = [];
+                    for (let i = 0; i < n; i++) {
+                        let peak = 0;
+                        for (let j = i * size; j < (i + 1) * size && j < raw.length; j += 16) peak = Math.max(peak, Math.abs(raw[j]));
+                        peaks.push(peak);
+                    }
+                    const max = Math.max(...peaks, 0.01);
+                    for (let i = 0; i < n; i++) bars[i].style.height = Math.max(4, Math.round(4 + (peaks[i] / max) * 22)) + "px";
+                } catch { }
+            },
+            bindClips: () => {
+                if (window.expertex._clipBound) return;
+                window.expertex._clipBound = true;
+                const clipOf = (el) => el && el.closest ? el.closest(".sk-clip") : null;
+                document.addEventListener("click", (e) => {
+                    const clip = clipOf(e.target);
+                    if (!clip) return;
+                    const audio = clip.querySelector("audio");
+                    if (!audio) return;
+                    if (e.target.closest(".sk-clip-play")) {
+                        document.querySelectorAll(".sk-clip audio").forEach((other) => { if (other !== audio && !other.paused) other.pause(); });
+                        if (audio.paused || audio.ended) {
+                            if (audio.ended) audio.currentTime = 0;
+                            audio.play().catch(() => { });
+                        } else audio.pause();
+                    } else if (e.target.closest(".sk-clip-speed")) {
+                        const speeds = [1, 1.5, 2];
+                        const next = speeds[(speeds.indexOf(audio.playbackRate) + 1) % speeds.length] || 1;
+                        audio.playbackRate = next;
+                        const btn = e.target.closest(".sk-clip-speed");
+                        btn.textContent = next + "x";
+                        btn.classList.toggle("fast", next !== 1);
+                    } else if (e.target.closest(".sk-clip-wave")) {
+                        const wave = e.target.closest(".sk-clip-wave");
+                        const rect = wave.getBoundingClientRect();
+                        const duration = window.expertex._clipDuration(audio);
+                        if (duration > 0 && rect.width > 0) {
+                            audio.currentTime = Math.max(0, Math.min(duration - 0.05, ((e.clientX - rect.left) / rect.width) * duration));
+                            window.expertex._clipPaint(clip);
+                        }
                     }
                 });
-                if (!audio._expertexBound) {
-                    audio._expertexBound = true;
-                    audio.addEventListener("ended", () => mark(audio, false));
-                    audio.addEventListener("pause", () => mark(audio, false));
-                    audio.addEventListener("play", () => mark(audio, true));
+                const onMedia = (e) => {
+                    const audio = e.target;
+                    if (!(audio instanceof HTMLAudioElement)) return;
+                    const clip = clipOf(audio);
+                    if (!clip) return;
+                    if (e.type === "loadedmetadata" && audio.duration === Infinity) {
+                        // MediaRecorder webm blobs report Infinity until scanned once.
+                        const reset = () => { audio.removeEventListener("durationchange", reset); audio.currentTime = 0; window.expertex._clipPaint(clip); };
+                        audio.addEventListener("durationchange", reset);
+                        audio.currentTime = 1e7;
+                        return;
+                    }
+                    if (e.type === "loadedmetadata") window.expertex._clipPeaks(clip);
+                    if (e.type === "ended") { audio.currentTime = 0; clip.classList.remove("playing"); }
+                    window.expertex._clipPaint(clip);
+                };
+                ["loadedmetadata", "durationchange", "timeupdate", "play", "pause", "ended", "seeked"].forEach((t) => document.addEventListener(t, onMedia, true));
+            },
+            focusId: (id) => {
+                const el = document.getElementById(id);
+                if (el) { el.focus(); if (el.select) el.select(); }
+            },
+            copyText: async (text) => {
+                try { await navigator.clipboard.writeText(text || ""); } catch { }
+            },
+            _grow: (el) => {
+                if (!el || !el.isConnected) return;
+                const prev = el.style.height;
+                el.style.height = "auto";
+                const next = Math.min(el.scrollHeight, 320) + "px";
+                el.style.height = next;
+                if (prev !== next && el.scrollTop) el.scrollTop = el.scrollHeight;
+            },
+            bindComposer: (el) => {
+                if (!el || el._skBound) return;
+                el._skBound = true;
+                el.addEventListener("keydown", (e) => {
+                    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) e.preventDefault();
+                    if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+                        const k = e.key.toLowerCase();
+                        let kind = null;
+                        if (k === "b" && !e.shiftKey) kind = "bold";
+                        else if (k === "i" && !e.shiftKey) kind = "italic";
+                        else if (k === "x" && e.shiftKey) kind = "strike";
+                        else if (k === "u" && e.shiftKey) kind = "link";
+                        else if (k === "c" && e.shiftKey) kind = "code";
+                        else if (e.shiftKey && e.code === "Digit7") kind = "ol";
+                        else if (e.shiftKey && e.code === "Digit8") kind = "ul";
+                        else if (e.shiftKey && e.code === "Digit9") kind = "quote";
+                        if (kind) { e.preventDefault(); window.expertex.formatComposer(el, kind); }
+                    }
+                });
+                el.addEventListener("input", () => window.expertex._grow(el));
+                window.expertex._grow(el);
+            },
+            focusComposer: (el) => {
+                if (!el) return;
+                el.focus();
+                const end = el.value.length;
+                el.setSelectionRange(end, end);
+                window.expertex._grow(el);
+            },
+            _commit: (el, value, selStart, selEnd) => {
+                el.value = value;
+                el.dispatchEvent(new Event("input", { bubbles: true }));
+                el.focus();
+                el.setSelectionRange(selStart, selEnd);
+                window.expertex._grow(el);
+            },
+            insertComposer: (el, text) => {
+                if (!el) return;
+                const s = el.selectionStart ?? el.value.length, e = el.selectionEnd ?? el.value.length;
+                const v = el.value.slice(0, s) + text + el.value.slice(e);
+                window.expertex._commit(el, v, s + text.length, s + text.length);
+            },
+            formatComposer: (el, kind) => {
+                if (!el) return;
+                const v = el.value, s = el.selectionStart ?? v.length, e = el.selectionEnd ?? v.length;
+                const sel = v.slice(s, e);
+                const wrap = (open, close, placeholder) => {
+                    const inner = sel || placeholder;
+                    const next = v.slice(0, s) + open + inner + close + v.slice(e);
+                    const a = s + open.length;
+                    window.expertex._commit(el, next, a, a + inner.length);
+                };
+                const lines = (prefixFn) => {
+                    const ls = v.lastIndexOf("\n", s - 1) + 1;
+                    let le = v.indexOf("\n", e); if (le < 0) le = v.length;
+                    const block = v.slice(ls, le).split("\n").map((line, i) => prefixFn(i) + line).join("\n");
+                    const next = v.slice(0, ls) + block + v.slice(le);
+                    window.expertex._commit(el, next, ls + block.length, ls + block.length);
+                };
+                switch (kind) {
+                    case "bold": wrap("*", "*", "bold text"); break;
+                    case "italic": wrap("_", "_", "italic text"); break;
+                    case "strike": wrap("~", "~", "strikethrough"); break;
+                    case "code": wrap("`", "`", "code"); break;
+                    case "codeblock": wrap("```\n", "\n```", "code block"); break;
+                    case "link": {
+                        const url = window.prompt("Link URL", "https://");
+                        if (!url) { el.focus(); return; }
+                        const label = sel ? sel + " (" + url + ")" : url;
+                        const next = v.slice(0, s) + label + v.slice(e);
+                        window.expertex._commit(el, next, s + label.length, s + label.length);
+                        break;
+                    }
+                    case "ul": lines(() => "- "); break;
+                    case "ol": lines((i) => (i + 1) + ". "); break;
+                    case "quote": lines(() => "> "); break;
                 }
-                if (audio.paused) audio.play();
-                else audio.pause();
             },
-            makePreview: (id, base64, mime) => {
-                const binary = atob(base64);
-                const bytes = new Uint8Array(binary.length);
-                for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-                const url = URL.createObjectURL(new Blob([bytes], { type: mime || "audio/webm" }));
-                window.expertex._previews = window.expertex._previews || {};
-                if (window.expertex._previews[id]) URL.revokeObjectURL(window.expertex._previews[id]);
-                window.expertex._previews[id] = url;
-                return url;
-            },
-            clipDuration: (id) => new Promise((resolve) => {
-                const audio = document.getElementById(id);
-                if (!audio) { resolve(0); return; }
-                const done = () => resolve(Number.isFinite(audio.duration) ? Math.max(0, Math.round(audio.duration)) : 0);
-                if (audio.readyState >= 1 && Number.isFinite(audio.duration)) done();
-                else audio.addEventListener("loadedmetadata", done, { once: true });
-                setTimeout(done, 800);
-            })
+            bindShortcuts: (dotnet) => {
+                if (window.expertex._shortcuts) window.removeEventListener("keydown", window.expertex._shortcuts);
+                window.expertex._shortcuts = (e) => {
+                    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+                        e.preventDefault();
+                        dotnet.invokeMethodAsync("OpenJumpFromShortcut");
+                    } else if (e.key === "Escape" && document.querySelector(".sk-jump, .sk-menu")) {
+                        dotnet.invokeMethodAsync("CloseFromShortcut");
+                    }
+                };
+                window.addEventListener("keydown", window.expertex._shortcuts);
+            }
         };
+        window.expertex.bindClips();
     </script>
     <script src="@Assets["_framework/blazor.web.js"]"></script>
     <script src="@Assets["Components/Account/Shared/PasskeySubmit.razor.js"]" type="module"></script>

@@ -1,0 +1,105 @@
+@* Slack-style categorized emoji picker popover *@
+<div class="sk-emoji @Class" @onclick:stopPropagation="true">
+    <div class="sk-emoji-search">
+        <Icon Name="search" Size="16" />
+        <input @bind="_query" @bind:event="oninput" placeholder="Search all emoji" autofocus />
+        <button type="button" class="sk-iconbtn sm" title="Close" @onclick="OnClose"><Icon Name="close" Size="16" /></button>
+    </div>
+    <div class="sk-emoji-tabs">
+        <button type="button" class="@(_category == "frequent" ? "on" : null)" title="Frequently used" @onclick='() => Jump("frequent")'><Icon Name="clock" Size="18" /></button>
+        @foreach (var cat in Categories)
+        {
+            <button type="button" class="@(_category == cat.Id ? "on" : null)" title="@cat.Label" @onclick="() => Jump(cat.Id)">@cat.Items[0].Char</button>
+        }
+    </div>
+    <div class="sk-emoji-body">
+        @if (!string.IsNullOrWhiteSpace(_query))
+        {
+            var matches = Categories.SelectMany(c => c.Items).Where(e => e.Name.Contains(_query.Trim(), StringComparison.OrdinalIgnoreCase)).Take(80).ToList();
+            <div class="sk-emoji-head">Search results</div>
+            @if (matches.Count == 0)
+            {
+                <div class="sk-emoji-empty">No emoji found for “@_query”</div>
+            }
+            <div class="sk-emoji-grid">
+                @foreach (var e in matches)
+                {
+                    <button type="button" title=":@e.Name.Replace(' ', '_'):" @onmouseover="() => _hover = e" @onclick="() => Pick(e.Char)">@e.Char</button>
+                }
+            </div>
+        }
+        else if (_category == "frequent")
+        {
+            <div class="sk-emoji-head">Frequently used</div>
+            <div class="sk-emoji-grid">
+                @foreach (var e in Frequent)
+                {
+                    <button type="button" title=":@e.Name.Replace(' ', '_'):" @onmouseover="() => _hover = e" @onclick="() => Pick(e.Char)">@e.Char</button>
+                }
+            </div>
+            @foreach (var cat in Categories)
+            {
+                <div class="sk-emoji-head">@cat.Label</div>
+                <div class="sk-emoji-grid">
+                    @foreach (var e in cat.Items)
+                    {
+                        <button type="button" title=":@e.Name.Replace(' ', '_'):" @onmouseover="() => _hover = e" @onclick="() => Pick(e.Char)">@e.Char</button>
+                    }
+                </div>
+            }
+        }
+        else
+        {
+            var cat = Categories.First(c => c.Id == _category);
+            <div class="sk-emoji-head">@cat.Label</div>
+            <div class="sk-emoji-grid">
+                @foreach (var e in cat.Items)
+                {
+                    <button type="button" title=":@e.Name.Replace(' ', '_'):" @onmouseover="() => _hover = e" @onclick="() => Pick(e.Char)">@e.Char</button>
+                }
+            </div>
+        }
+    </div>
+    <div class="sk-emoji-foot">
+        <span class="sk-emoji-preview">@(_hover?.Char ?? "👋")</span>
+        <strong>:@((_hover?.Name ?? "wave").Replace(' ', '_')):</strong>
+    </div>
+</div>
+
+@code {
+    [Parameter] public EventCallback<string> OnPick { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public string? Class { get; set; }
+
+    private string _query = "";
+    private string _category = "frequent";
+    private EmojiItem? _hover;
+
+    private void Jump(string id)
+    {
+        _category = id;
+        _query = "";
+    }
+
+    private Task Pick(string emoji) => OnPick.InvokeAsync(emoji);
+
+    public sealed record EmojiItem(string Char, string Name);
+    public sealed record EmojiCategory(string Id, string Label, EmojiItem[] Items);
+
+    public static readonly EmojiItem[] Frequent =
+    [
+        new("👍", "thumbsup"), new("✅", "white check mark"), new("👀", "eyes"), new("🙌", "raised hands"), new("❤️", "heart"),
+        new("😂", "joy"), new("🎉", "tada"), new("🔥", "fire"), new("🙏", "pray"), new("💯", "100"), new("👏", "clap"), new("😅", "sweat smile")
+    ];
+
+    public static readonly EmojiCategory[] Categories =
+    [
+        new("smileys", "Smileys & People", [new("😀", "grinning"), new("😃", "smiley"), new("😄", "smile"), new("😁", "grin"), new("😆", "laughing"), new("😅", "sweat smile"), new("🤣", "rofl"), new("😂", "joy"), new("🙂", "slightly smiling"), new("🙃", "upside down"), new("😉", "wink"), new("😊", "blush"), new("😇", "innocent"), new("🥰", "smiling hearts"), new("😍", "heart eyes"), new("🤩", "star struck"), new("😘", "kiss"), new("😋", "yum"), new("😛", "tongue"), new("😜", "wink tongue"), new("🤪", "zany"), new("🤗", "hug"), new("🤭", "hand over mouth"), new("🤫", "shush"), new("🤔", "thinking"), new("🤐", "zipper"), new("🤨", "raised eyebrow"), new("😐", "neutral"), new("😑", "expressionless"), new("😶", "no mouth"), new("😏", "smirk"), new("😒", "unamused"), new("🙄", "eye roll"), new("😬", "grimace"), new("😌", "relieved"), new("😔", "pensive"), new("😪", "sleepy"), new("😴", "sleeping"), new("😷", "mask"), new("🤒", "sick"), new("🤯", "mind blown"), new("🥳", "party"), new("😎", "sunglasses"), new("🤓", "nerd"), new("🧐", "monocle"), new("😕", "confused"), new("😟", "worried"), new("🙁", "frown"), new("😮", "open mouth"), new("😲", "astonished"), new("😳", "flushed"), new("🥺", "pleading"), new("😦", "frowning"), new("😧", "anguished"), new("😨", "fearful"), new("😰", "anxious"), new("😢", "cry"), new("😭", "sob"), new("😱", "scream"), new("😖", "confounded"), new("😣", "persevere"), new("😞", "disappointed"), new("😓", "sweat"), new("😩", "weary"), new("😫", "tired"), new("🥱", "yawn"), new("😤", "triumph"), new("😡", "rage"), new("😠", "angry"), new("🤬", "cursing"), new("😈", "devil"), new("💀", "skull"), new("💩", "poop"), new("🤡", "clown"), new("👻", "ghost"), new("👽", "alien"), new("🤖", "robot"), new("👋", "wave"), new("🤚", "raised back hand"), new("✋", "raised hand"), new("👌", "ok hand"), new("🤌", "pinched"), new("✌️", "victory"), new("🤞", "crossed fingers"), new("🤟", "love you"), new("🤘", "rock"), new("👈", "point left"), new("👉", "point right"), new("👆", "point up"), new("👇", "point down"), new("👍", "thumbsup"), new("👎", "thumbsdown"), new("✊", "fist"), new("👊", "punch"), new("👏", "clap"), new("🙌", "raised hands"), new("👐", "open hands"), new("🤝", "handshake"), new("🙏", "pray"), new("💪", "muscle"), new("🧠", "brain"), new("👀", "eyes"), new("👁️", "eye"), new("🧕", "hijab"), new("👩‍💻", "woman technologist"), new("👨‍💻", "man technologist")]),
+        new("nature", "Animals & Nature", [new("🐶", "dog"), new("🐱", "cat"), new("🐭", "mouse"), new("🦊", "fox"), new("🐻", "bear"), new("🐼", "panda"), new("🐨", "koala"), new("🐯", "tiger"), new("🦁", "lion"), new("🐮", "cow"), new("🐸", "frog"), new("🐵", "monkey"), new("🐔", "chicken"), new("🐧", "penguin"), new("🐦", "bird"), new("🦄", "unicorn"), new("🐝", "bee"), new("🦋", "butterfly"), new("🐢", "turtle"), new("🐍", "snake"), new("🐙", "octopus"), new("🐬", "dolphin"), new("🐳", "whale"), new("🌵", "cactus"), new("🌲", "tree"), new("🌴", "palm"), new("🌱", "seedling"), new("🍀", "clover"), new("🍁", "maple"), new("🌸", "blossom"), new("🌹", "rose"), new("🌻", "sunflower"), new("🌞", "sun face"), new("🌙", "moon"), new("⭐", "star"), new("🌟", "glowing star"), new("⚡", "zap"), new("🔥", "fire"), new("🌈", "rainbow"), new("☀️", "sunny"), new("☁️", "cloud"), new("❄️", "snowflake"), new("💧", "droplet"), new("🌊", "wave water")]),
+        new("food", "Food & Drink", [new("🍏", "green apple"), new("🍎", "apple"), new("🍊", "orange"), new("🍋", "lemon"), new("🍌", "banana"), new("🍉", "watermelon"), new("🍇", "grapes"), new("🍓", "strawberry"), new("🍒", "cherries"), new("🍑", "peach"), new("🥭", "mango"), new("🍍", "pineapple"), new("🥑", "avocado"), new("🍆", "eggplant"), new("🥔", "potato"), new("🥕", "carrot"), new("🌽", "corn"), new("🍞", "bread"), new("🥐", "croissant"), new("🥯", "bagel"), new("🧀", "cheese"), new("🍳", "egg"), new("🥞", "pancakes"), new("🍗", "chicken leg"), new("🍔", "burger"), new("🍟", "fries"), new("🍕", "pizza"), new("🌮", "taco"), new("🌯", "burrito"), new("🥙", "falafel"), new("🍝", "spaghetti"), new("🍜", "ramen"), new("🍣", "sushi"), new("🍩", "doughnut"), new("🍪", "cookie"), new("🎂", "cake"), new("🍰", "shortcake"), new("🍫", "chocolate"), new("🍬", "candy"), new("🍿", "popcorn"), new("☕", "coffee"), new("🍵", "tea"), new("🧃", "juice"), new("🥤", "cup"), new("🧋", "bubble tea")]),
+        new("activity", "Activity", [new("⚽", "soccer"), new("🏀", "basketball"), new("🏈", "football"), new("⚾", "baseball"), new("🎾", "tennis"), new("🏐", "volleyball"), new("🏓", "ping pong"), new("🏸", "badminton"), new("🥊", "boxing"), new("🏋️", "weight lifting"), new("🤸", "cartwheel"), new("🧘", "yoga"), new("🏃", "running"), new("🚴", "cycling"), new("🏆", "trophy"), new("🥇", "gold medal"), new("🥈", "silver medal"), new("🥉", "bronze medal"), new("🎯", "dart"), new("🎮", "video game"), new("🎲", "dice"), new("🧩", "puzzle"), new("🎨", "art"), new("🎬", "clapper"), new("🎤", "microphone"), new("🎧", "headphones"), new("🎸", "guitar"), new("🎹", "piano"), new("🎉", "tada"), new("🎊", "confetti"), new("🎈", "balloon"), new("🎁", "gift")]),
+        new("travel", "Travel & Places", [new("🚗", "car"), new("🚕", "taxi"), new("🚌", "bus"), new("🚑", "ambulance"), new("🚓", "police car"), new("🚀", "rocket"), new("✈️", "airplane"), new("🚁", "helicopter"), new("🚲", "bike"), new("🛵", "scooter"), new("🚦", "traffic light"), new("🗺️", "map"), new("🧭", "compass"), new("🏠", "house"), new("🏢", "office"), new("🏥", "hospital"), new("🏫", "school"), new("🕌", "mosque"), new("🏖️", "beach"), new("🏜️", "desert"), new("🏔️", "mountain"), new("🌋", "volcano"), new("🗽", "statue"), new("🌍", "earth africa"), new("🌐", "globe"), new("⏰", "alarm clock"), new("⌛", "hourglass"), new("📅", "date"), new("🕐", "clock")]),
+        new("objects", "Objects", [new("💻", "computer"), new("🖥️", "desktop"), new("⌨️", "keyboard"), new("🖱️", "mouse computer"), new("📱", "phone"), new("☎️", "telephone"), new("📷", "camera"), new("🎥", "movie camera"), new("📺", "tv"), new("💡", "bulb"), new("🔦", "flashlight"), new("🔋", "battery"), new("🔌", "plug"), new("💰", "money bag"), new("💳", "credit card"), new("📦", "package"), new("📫", "mailbox"), new("✉️", "envelope"), new("📧", "email"), new("📝", "memo"), new("📁", "folder"), new("📂", "open folder"), new("📄", "page"), new("📊", "bar chart"), new("📈", "chart up"), new("📉", "chart down"), new("📋", "clipboard"), new("📌", "pushpin"), new("📎", "paperclip"), new("✂️", "scissors"), new("🔒", "lock"), new("🔓", "unlock"), new("🔑", "key"), new("🔨", "hammer"), new("🛠️", "tools"), new("⚙️", "gear"), new("🧪", "test tube"), new("🔬", "microscope"), new("🧯", "extinguisher"), new("🛒", "cart"), new("🗑️", "wastebasket"), new("📚", "books"), new("🔖", "bookmark")]),
+        new("symbols", "Symbols", [new("❤️", "heart"), new("🧡", "orange heart"), new("💛", "yellow heart"), new("💚", "green heart"), new("💙", "blue heart"), new("💜", "purple heart"), new("🖤", "black heart"), new("🤍", "white heart"), new("💔", "broken heart"), new("💯", "100"), new("✅", "white check mark"), new("☑️", "ballot check"), new("✔️", "heavy check"), new("❌", "x"), new("❎", "negative x"), new("➕", "plus"), new("➖", "minus"), new("❓", "question"), new("❗", "exclamation"), new("‼️", "bangbang"), new("⚠️", "warning"), new("🚫", "no entry"), new("⛔", "stop"), new("🔴", "red circle"), new("🟠", "orange circle"), new("🟡", "yellow circle"), new("🟢", "green circle"), new("🔵", "blue circle"), new("🟣", "purple circle"), new("⚫", "black circle"), new("⚪", "white circle"), new("🔺", "red triangle"), new("🆗", "ok"), new("🆕", "new"), new("🆙", "up"), new("🔝", "top"), new("🔜", "soon"), new("♻️", "recycle"), new("⬆️", "up arrow"), new("⬇️", "down arrow"), new("➡️", "right arrow"), new("⬅️", "left arrow"), new("🔁", "repeat"), new("🔔", "bell"), new("🔕", "no bell"), new("💬", "speech"), new("💭", "thought"), new("🗨️", "speech left")]),
+    ];
+}

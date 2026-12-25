@@ -117,7 +117,8 @@ public sealed class TaskService(
             t.DueDate,
             t.Status,
             t.Labels,
-            IsOverdue(t, today))).ToList();
+            IsOverdue(t, today),
+            t.Description)).ToList();
     }
 
     public async Task<TaskDetailDto?> GetTaskAsync(Guid taskId, CancellationToken cancellationToken = default)

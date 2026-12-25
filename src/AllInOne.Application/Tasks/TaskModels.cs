@@ -17,7 +17,8 @@ public sealed record TaskCardDto(
     DateTime? DueDate,
     WorkTaskStatus Status,
     string Labels,
-    bool Overdue);
+    bool Overdue,
+    string Description = "");
 
 public sealed record TaskCommentDto(Guid Id, string AuthorName, string Body, DateTime CreatedAt);
 

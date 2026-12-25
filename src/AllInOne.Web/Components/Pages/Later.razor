@@ -1,0 +1,131 @@
+@page "/later"
+@attribute [Authorize]
+@inject IServiceScopeFactory ScopeFactory
+@inject AuthenticationStateProvider AuthState
+@inject PresenceTracker Presence
+@inject UnreadTracker Unread
+@implements IDisposable
+
+<PageTitle>Later - @ProductInfo.Name</PageTitle>
+
+<div class="sk-listpage">
+    @if (_loading)
+    {
+        <p class="sk-muted">Loading…</p>
+    }
+    else
+    {
+        <div class="sk-listhead">Starred conversations · @_starred.Count</div>
+        @if (_starred.Count == 0)
+        {
+            <p class="sk-muted">Star a channel or DM from its header to keep it at the top of your sidebar.</p>
+        }
+        @foreach (var c in _starred)
+        {
+            <a class="sk-dmrow" href="@c.Href">
+                @if (c.IsChannel)
+                {
+                    <span class="sk-chanicon"><Icon Name="hash" Size="18" /></span>
+                }
+                else
+                {
+                    <span class="sk-av sk-av--36" style="background:@SlackText.AvatarColor(c.Person?.Id)">@SlackText.Initials(c.Name)<i class="sk-dot @(Presence.IsOnline(c.Person?.Id) ? "on" : "off")"></i></span>
+                }
+                <span class="sk-dmrow-main"><strong>@(c.IsChannel ? "#" + c.Name : c.Name)</strong></span>
+                <Icon Name="star-fill" Size="16" Class="sk-gold" />
+            </a>
+        }
+
+        <div class="sk-listhead">Pinned messages · @_pins.Count</div>
+        @if (_pins.Count == 0)
+        {
+            <div class="sk-empty"><span class="sk-empty-icon"><Icon Name="later" Size="28" /></span><strong>Nothing saved yet</strong><p>Pinned messages from your conversations show up here.</p></div>
+        }
+        @foreach (var pin in _pins)
+        {
+            <a class="sk-activity" href="@pin.Conversation.Href">
+                <span class="sk-av sk-av--36" style="background:@SlackText.AvatarColor(pin.Message.SenderId)">@SlackText.Initials(pin.Message.SenderName)</span>
+                <span class="sk-activity-main">
+                    <span class="sk-activity-top">
+                        <span class="sk-activity-kind"><Icon Name="pin" Size="14" /> @(pin.Conversation.IsChannel ? "#" + pin.Conversation.Name : pin.Conversation.Name)</span>
+                        <small>@When(pin.Message.CreatedAt)</small>
+                    </span>
+                    <strong>@pin.Message.SenderName</strong>
+                    <span class="sk-msg-text">@SlackText.Render(pin.Message.Body, _names, _myName)</span>
+                </span>
+            </a>
+        }
+    }
+</div>
+
+@code {
+    private List<ConversationDirectory.Conversation> _starred = [];
+    private List<Pin> _pins = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        Presence.Changed += OnChanged;
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        if (await LoadBaseAsync(scope) is null) return;
+        var chat = scope.ServiceProvider.GetRequiredService<IChatService>();
+        var keys = await chat.GetStarredKeysAsync(_userId);
+        _starred = _conversations.Where(c => keys.Contains(c.Key)).ToList();
+        var pins = new List<Pin>();
+        foreach (var conversation in _conversations)
+        {
+            foreach (var message in await chat.GetPinnedAsync(conversation.Key, _userId))
+            {
+                pins.Add(new Pin(conversation, message));
+            }
+        }
+
+        _pins = pins.OrderByDescending(p => p.Message.CreatedAt).ToList();
+        _loading = false;
+    }
+
+    private sealed record Pin(ConversationDirectory.Conversation Conversation, ChatMessageDto Message);
+
+    private string _userId = "";
+    private string _myName = "";
+    private List<PersonDto> _people = [];
+    private List<string> _names = [];
+    private List<ConversationDirectory.Conversation> _conversations = [];
+    private bool _loading = true;
+
+    private async Task<IServiceScope?> LoadBaseAsync(AsyncServiceScope scope)
+    {
+        var state = await AuthState.GetAuthenticationStateAsync();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = await userManager.GetUserAsync(state.User);
+        if (user is null)
+        {
+            return null;
+        }
+
+        _userId = user.Id;
+        _myName = string.IsNullOrWhiteSpace(user.DisplayName) ? user.Email ?? "User" : user.DisplayName;
+        var tasks = scope.ServiceProvider.GetRequiredService<ITaskService>();
+        _people = (await tasks.GetPeopleAsync()).ToList();
+        _names = _people.Select(p => p.Name).Append(_myName).Distinct().ToList();
+        var projects = await tasks.GetProjectsAsync();
+        _conversations = ConversationDirectory.For(_userId, _people, projects);
+        return scope;
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Presence.Changed -= OnChanged;
+        Unread.Changed -= OnChanged;
+    }
+
+    private static string When(DateTime utc)
+    {
+        var local = utc.ToLocalTime();
+        if (local.Date == DateTime.Today) return local.ToString("h:mm tt");
+        if (local.Date == DateTime.Today.AddDays(-1)) return "Yesterday";
+        return local.ToString(local.Year == DateTime.Today.Year ? "MMM d" : "MMM d, yyyy");
+    }
+
+}

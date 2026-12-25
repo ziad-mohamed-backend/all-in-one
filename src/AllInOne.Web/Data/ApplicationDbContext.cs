@@ -16,6 +16,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<ChatReaction> ChatReactions => Set<ChatReaction>();
     public DbSet<ChatStar> ChatStars => Set<ChatStar>();
     public DbSet<ChatPin> ChatPins => Set<ChatPin>();
+    public DbSet<ChatReadState> ChatReadStates => Set<ChatReadState>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -76,6 +77,16 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             entity.Property(x => x.SenderId).HasMaxLength(450).IsRequired();
             entity.Property(x => x.Body).HasMaxLength(4000).IsRequired();
             entity.HasIndex(x => x.ConversationKey);
+            entity.HasOne(x => x.ParentMessage).WithMany().HasForeignKey(x => x.ParentMessageId).OnDelete(DeleteBehavior.NoAction);
+            entity.HasIndex(x => new { x.ParentMessageId, x.CreatedAt });
+        });
+
+        builder.Entity<ChatReadState>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.UserId).HasMaxLength(450).IsRequired();
+            entity.Property(x => x.ConversationKey).HasMaxLength(120).IsRequired();
+            entity.HasIndex(x => new { x.UserId, x.ConversationKey }).IsUnique();
         });
 
         builder.Entity<ChatAttachment>(entity =>

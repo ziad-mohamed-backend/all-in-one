@@ -64,6 +64,8 @@ builder.Services.AddScoped<ITaskService, TaskService>();
 builder.Services.AddScoped<IChatService, ChatService>();
 builder.Services.AddSingleton<ChatBroadcaster>();
 builder.Services.AddSingleton<PresenceTracker>();
+builder.Services.AddSingleton<UnreadTracker>();
+builder.Services.AddSingleton<TaskBoardNotifier>();
 builder.Services.AddSingleton<MediaCompressor>();
 
 var app = builder.Build();
@@ -73,6 +75,8 @@ using (var scope = app.Services.CreateScope())
 {
     await scope.ServiceProvider.GetRequiredService<ITaskService>().EnsureSeedAsync();
 }
+
+await app.Services.GetRequiredService<UnreadTracker>().InitializeAsync();
 
 if (app.Environment.IsDevelopment())
 {

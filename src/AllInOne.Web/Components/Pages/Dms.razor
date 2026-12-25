@@ -1,0 +1,120 @@
+@page "/dms"
+@attribute [Authorize]
+@inject IServiceScopeFactory ScopeFactory
+@inject AuthenticationStateProvider AuthState
+@inject PresenceTracker Presence
+@inject UnreadTracker Unread
+@implements IDisposable
+
+<PageTitle>Direct messages - @ProductInfo.Name</PageTitle>
+
+<div class="sk-listpage">
+    <label class="sk-filter">
+        <Icon Name="search" Size="16" />
+        <input @bind="_filter" @bind:event="oninput" placeholder="Find a DM" />
+    </label>
+    @if (_loading)
+    {
+        <p class="sk-muted">Loading…</p>
+    }
+    else
+    {
+        @foreach (var row in _rows.Where(r => string.IsNullOrWhiteSpace(_filter) || r.Conversation.Name.Contains(_filter, StringComparison.OrdinalIgnoreCase)))
+        {
+            var person = row.Conversation.Person!;
+            var unread = Unread.Unread(_userId, row.Conversation.Key);
+            <a class="sk-dmrow @(unread > 0 ? "unread" : null)" href="@row.Conversation.Href">
+                <span class="sk-av sk-av--36" style="background:@SlackText.AvatarColor(person.Id)">@SlackText.Initials(person.Name)<i class="sk-dot @(Presence.IsOnline(person.Id) ? "on" : "off")"></i></span>
+                <span class="sk-dmrow-main">
+                    <span class="sk-dmrow-top">
+                        <strong>@person.Name</strong>
+                        <small>@(row.Last is null ? "" : When(row.Last.CreatedAt))</small>
+                    </span>
+                    <span class="sk-dmrow-preview">
+                        @if (row.Last is null)
+                        {
+                            <em>Start a conversation with @person.Name</em>
+                        }
+                        else
+                        {
+                            <text>@(row.Last.SenderId == _userId ? "You: " : "")@SlackText.Plain(row.Last.Body == "Shared a file." && row.Last.Attachments.Count > 0 ? row.Last.Attachments[0].FileName : row.Last.Body)</text>
+                        }
+                    </span>
+                </span>
+                @if (unread > 0)
+                {
+                    <b class="sk-pill">@unread</b>
+                }
+            </a>
+        }
+    }
+</div>
+
+@code {
+    private string _filter = "";
+    private List<Row> _rows = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        Presence.Changed += OnChanged;
+        Unread.Changed += OnChanged;
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        if (await LoadBaseAsync(scope) is null) return;
+        var chat = scope.ServiceProvider.GetRequiredService<IChatService>();
+        var rows = new List<Row>();
+        foreach (var conversation in _conversations.Where(c => !c.IsChannel))
+        {
+            var messages = await chat.GetMessagesAsync(conversation.Key, _userId);
+            rows.Add(new Row(conversation, messages.Count > 0 ? messages[^1] : null));
+        }
+
+        _rows = rows.OrderByDescending(r => r.Last?.CreatedAt ?? DateTime.MinValue).ThenBy(r => r.Conversation.Name).ToList();
+        _loading = false;
+    }
+
+    private sealed record Row(ConversationDirectory.Conversation Conversation, ChatMessageDto? Last);
+
+    private string _userId = "";
+    private string _myName = "";
+    private List<PersonDto> _people = [];
+    private List<string> _names = [];
+    private List<ConversationDirectory.Conversation> _conversations = [];
+    private bool _loading = true;
+
+    private async Task<IServiceScope?> LoadBaseAsync(AsyncServiceScope scope)
+    {
+        var state = await AuthState.GetAuthenticationStateAsync();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = await userManager.GetUserAsync(state.User);
+        if (user is null)
+        {
+            return null;
+        }
+
+        _userId = user.Id;
+        _myName = string.IsNullOrWhiteSpace(user.DisplayName) ? user.Email ?? "User" : user.DisplayName;
+        var tasks = scope.ServiceProvider.GetRequiredService<ITaskService>();
+        _people = (await tasks.GetPeopleAsync()).ToList();
+        _names = _people.Select(p => p.Name).Append(_myName).Distinct().ToList();
+        var projects = await tasks.GetProjectsAsync();
+        _conversations = ConversationDirectory.For(_userId, _people, projects);
+        return scope;
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Presence.Changed -= OnChanged;
+        Unread.Changed -= OnChanged;
+    }
+
+    private static string When(DateTime utc)
+    {
+        var local = utc.ToLocalTime();
+        if (local.Date == DateTime.Today) return local.ToString("h:mm tt");
+        if (local.Date == DateTime.Today.AddDays(-1)) return "Yesterday";
+        return local.ToString(local.Year == DateTime.Today.Year ? "MMM d" : "MMM d, yyyy");
+    }
+
+}

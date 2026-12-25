@@ -7,6 +7,9 @@ public sealed class ChatBroadcaster
     public event Action<ChatMessageDto>? MessagePosted;
     public event Action<ChatMessageDto>? MessageUpdated;
     public event Action? StarsChanged;
+    public event Action<Guid, string>? MessageDeleted;
+
+    public void PublishDelete(Guid messageId, string conversationKey) => MessageDeleted?.Invoke(messageId, conversationKey);
 
     public void Publish(ChatMessageDto message) => MessagePosted?.Invoke(message);
 

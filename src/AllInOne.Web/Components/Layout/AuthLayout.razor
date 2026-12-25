@@ -1,38 +1,23 @@
 @inherits LayoutComponentBase
 
-<div class="auth-shell">
-    <section class="auth-hero">
-        <div class="auth-brand">
-            <span class="brand-mark">
-                <img src="brand/logo-icon-on-dark.svg" alt="" />
-            </span>
-            <div>
-                <strong>@ProductInfo.Name</strong>
-                <p>@ProductInfo.Tagline</p>
-            </div>
-        </div>
-        <div>
-            <h2>Work, talk, and review in one place.</h2>
-            <p>Expertex is the internal workspace for the team. Sign in with the account created by the Owner.</p>
-        </div>
-        <div class="auth-points">
-            <span>Tasks and assignment</span>
-            <span>Team chat</span>
-            <span>Code review</span>
-        </div>
-    </section>
-    <section class="auth-panel">
-        <div class="auth-card">
-            <div class="auth-brand">
-                <span class="brand-mark">
-                    <img src="brand/logo-icon.svg" alt="" />
-                </span>
-                <div>
-                    <strong style="color:var(--text)">@ProductInfo.Name</strong>
-                    <p>@ProductInfo.Tagline</p>
-                </div>
-            </div>
+<div class="sk-auth">
+    <header class="sk-auth-top">
+        <span class="sk-auth-logo">
+            <img src="brand/logo-icon.svg" alt="" />
+            <strong>@ProductInfo.Name</strong>
+        </span>
+    </header>
+    <main class="sk-auth-main">
+        <h1 class="sk-auth-title">Sign in to @ProductInfo.Name</h1>
+        <p class="sk-auth-sub">Use the work account created for you by the <strong>Owner</strong>.</p>
+        <div class="sk-auth-card">
             @Body
         </div>
-    </section>
+        <p class="sk-auth-note">Tasks, team chat and code review, all in one place.</p>
+    </main>
+    <footer class="sk-auth-foot">
+        <span>Internal workspace</span>
+        <span>Privacy &amp; Terms</span>
+        <span>Contact the Owner</span>
+    </footer>
 </div>

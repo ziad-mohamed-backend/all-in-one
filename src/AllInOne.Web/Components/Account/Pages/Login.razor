@@ -31,8 +31,68 @@
         <InputCheckbox @bind-Value="Input.RememberMe" />
         Remember me
     </label>
-    <button type="submit" class="btn btn-primary">Log in</button>
+    <button type="submit" id="login-submit-btn" class="btn btn-primary sk-login-btn">
+        <span class="sk-login-spinner" aria-hidden="true"></span>
+        <span class="sk-login-label">Log in</span>
+    </button>
 </EditForm>
+
+<script>
+    (function () {
+        if (window.__skLoginLoadingBound) { return; }
+        window.__skLoginLoadingBound = true;
+
+        function setLoading(btn) {
+            if (!btn || btn.dataset.loading === '1') { return; }
+            btn.dataset.loading = '1';
+            btn.classList.add('is-loading');
+            btn.setAttribute('aria-busy', 'true');
+            var label = btn.querySelector('.sk-login-label');
+            if (label) { label.textContent = 'Signing in...'; }
+        }
+
+        function resetAll() {
+            var buttons = document.querySelectorAll('#login-submit-btn');
+            for (var i = 0; i < buttons.length; i++) {
+                var btn = buttons[i];
+                btn.dataset.loading = '';
+                btn.classList.remove('is-loading');
+                btn.removeAttribute('aria-busy');
+                btn.disabled = false;
+                var label = btn.querySelector('.sk-login-label');
+                if (label) { label.textContent = 'Log in'; }
+            }
+        }
+
+        document.addEventListener('submit', function (e) {
+            var form = e.target;
+            if (!form || !form.querySelector) { return; }
+            var btn = form.querySelector('#login-submit-btn');
+            if (!btn) { return; }
+            if (btn.dataset.loading === '1') {
+                e.preventDefault();
+                e.stopPropagation();
+                return;
+            }
+            // Do not disable synchronously: a disabled submit button can drop the form POST.
+            setLoading(btn);
+        }, true);
+
+        window.addEventListener('pageshow', resetAll);
+
+        function hookEnhancedLoad() {
+            if (window.Blazor && typeof window.Blazor.addEventListener === 'function') {
+                window.Blazor.addEventListener('enhancedload', resetAll);
+                return true;
+            }
+            return false;
+        }
+        if (!hookEnhancedLoad()) {
+            document.addEventListener('DOMContentLoaded', hookEnhancedLoad);
+            window.addEventListener('load', hookEnhancedLoad);
+        }
+    })();
+</script>
 
 @code {
     private string? errorMessage;
