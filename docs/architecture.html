@@ -178,7 +178,7 @@
 
   /* Diagram */
   .diagram { width: 100%; overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: #fcfbfc; padding: 8px; }
-  .diagram svg { display: block; width: 100%; min-width: 760px; height: auto; }
+  .diagram svg { display: block; width: 100%; min-width: 900px; height: auto; }
 
   /* Components filter */
   .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 14px 0; }
@@ -212,6 +212,14 @@
   .cat[data-c="tasks"] { background: #e3f4ee; color: var(--green); }
   .cat[data-c="auth"] { background: #fdf1e1; color: #a8641a; }
   .cat[data-c="desktop"] { background: #fdeaf0; color: #b3174a; }
+  .cat[data-c="reviews"] { background: #ede9fe; color: #6d28d9; }
+
+  /* Hero stats */
+  .hero .stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-top: 20px; }
+  .hero .stats div { background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.16); border-radius: 12px; padding: 10px 12px; text-align: center; }
+  .hero .stats strong { display: block; font-size: 24px; line-height: 1.3; }
+  .hero .stats small { display: block; color: rgba(255,255,255,.82); font-size: 12.5px; line-height: 1.5; }
+  .modules h4 { color: var(--aub-2); }
   .empty-filter { display: none; color: var(--muted); padding: 18px; text-align: center; border: 1px dashed var(--line); border-radius: 10px; }
 
   .flow { counter-reset: step; list-style: none; padding: 0; margin: 10px 0; }
@@ -239,6 +247,7 @@
     }
     main { margin-right: 0; padding: 18px 14px 40px; }
     .grid.cols-2, .grid.cols-3, .comp-grid { grid-template-columns: 1fr; }
+    .hero .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .hero { padding: 24px 20px; }
     .hero h1 { font-size: 24px; }
     section.block { padding: 20px 16px; }
@@ -266,11 +275,12 @@
     <a href="#overview"><span class="num">1</span> نظرة عامة</a>
     <a href="#architecture"><span class="num">2</span> المعمارية العامة</a>
     <a href="#phases"><span class="num">3</span> إزاي المشروع اتبنى</a>
-    <a href="#projects"><span class="num">4</span> مشاريع الـ Solution</a>
-    <a href="#components"><span class="num">5</span> الـ Components والصفحات</a>
-    <a href="#services"><span class="num">6</span> الـ Services والـ Real-time</a>
-    <a href="#database"><span class="num">7</span> قاعدة البيانات والـ Migrations</a>
-    <a href="#run"><span class="num">8</span> إزاي تشغّل المشروع</a>
+    <a href="#modules"><span class="num">4</span> الوحدات الجديدة ومسارات العمل</a>
+    <a href="#projects"><span class="num">5</span> مشاريع الـ Solution</a>
+    <a href="#components"><span class="num">6</span> الـ Components والصفحات</a>
+    <a href="#services"><span class="num">7</span> الـ Services والـ Real-time</a>
+    <a href="#database"><span class="num">8</span> قاعدة البيانات والـ Migrations</a>
+    <a href="#run"><span class="num">9</span> إزاي تشغّل المشروع وتجهّزه</a>
   </nav>
   <div class="foot">الملف ده مكتوب من الكود الفعلي الموجود في الـ repository، ومفيهوش أي كلمات سر.</div>
 </aside>
@@ -279,7 +289,7 @@
 
 <div class="hero">
   <h1>Expertex (AllInOne) — توثيق المعمارية والـ Components</h1>
-  <p>شرح منظّم لإزاي مشروع <strong>Expertex</strong> اتبنى، والـ layers والمشاريع اللي جواه، وكل صفحة وcomponent وservice، وشكل قاعدة البيانات، وطريقة التشغيل محلياً. كل المعلومات هنا متراجعة من الملفات الموجودة فعلاً في الكود.</p>
+  <p>شرح منظّم لإزاي مشروع <strong>Expertex</strong> اتبنى، والـ layers والمشاريع اللي جواه، وكل صفحة وcomponent وservice وentity، وشكل قاعدة البيانات، وطريقة التشغيل والتجهيز محلياً. <strong>AllInOne</strong> دلوقتي بيجمع في مكان واحد: <strong>Chat</strong> (واجهة Slack + إيموجيز Apple/Slack)، و<strong>Tasks</strong> (ClickUp Kanban/List)، و<strong>Code Reviews &amp; Growth Briefs</strong> (<code>/reviews</code>)، و<strong>GitHub Webhook + threads الـ PRs في <code>#prs</code> + Cloudflare Tunnel</strong>، و<strong>Hybrid Staging QA</strong> (Playwright + AI Spec Generator). كل المعلومات هنا متراجعة من الملفات الموجودة فعلاً في الكود.</p>
   <div class="tags">
     <span>.NET 10</span>
     <span>Blazor Interactive Server</span>
@@ -288,6 +298,20 @@
     <span>WPF + WebView2</span>
     <span>Slack-style UI</span>
     <span>ClickUp-style Tasks</span>
+    <span>Code Reviews &amp; Growth Briefs</span>
+    <span>GitHub Webhook + #prs</span>
+    <span>Cloudflare Tunnel</span>
+    <span>Playwright Staging QA</span>
+    <span>OpenAI / Gemini</span>
+    <span>Apple/Slack Emojis</span>
+  </div>
+  <div class="stats">
+    <div><strong>5</strong><small>وحدات رئيسية: Chat · Tasks · Reviews · #prs Webhook · Staging QA</small></div>
+    <div><strong>5</strong><small>مشاريع في الـ Solution</small></div>
+    <div><strong>11</strong><small>EF Core Migrations</small></div>
+    <div><strong>18</strong><small>جداول تطبيق + جداول Identity</small></div>
+    <div><strong>16</strong><small>Services في <code>AllInOne.Web/Services</code></small></div>
+    <div><strong>41</strong><small>كارت في مرجع الـ Components</small></div>
   </div>
 </div>
 
@@ -300,8 +324,22 @@
     <strong>Expertex</strong> (اسم الـ solution والكود <code>AllInOne</code>) هو <strong>internal team workspace</strong> بيشتغل على الشبكة المحلية للمكتب:
     جهاز الـ PC بتاع المكتب بيشغّل السيرفر، وكل موظف بيفتح نافذة الـ Desktop (أو المتصفح) ويتصل بالسيرفر ده.
     الفكرة إنه بديل محلي داخلي بيجمع <strong>الشات زي Slack</strong> و<strong>إدارة المهام زي ClickUp</strong> في مكان واحد،
-    ومعاه <strong>Code Review</strong> (GitHub pull requests + AI review) مخطط له في مرحلة جاية، ولسه مش متنفذ.
   </p>
+  <p>
+    ومع الوقت المشروع بقى كمان منصة لمراجعة الكود وتطوير الفريق: <strong>Code Reviews &amp; Growth Briefs</strong> في <code>/reviews</code> بتجيب الـ pull requests من GitHub وتعمل لها AI first-pass review ومراجعة بشرية تقنية، وتبني تقرير نمو شهري لكل مطوّر.
+    وعن طريق <strong>GitHub Webhook</strong> اللي بيوصل للسيرفر من خلال <strong>Cloudflare Tunnel</strong>، كل PR بيتنشر في قناة <code>#prs</code> والـ thread بتاعه بيبقى مكان النقاش والتحديثات.
+    ولما الـ PR يتقبل أو يتدمج، <strong>Hybrid Staging QA</strong> بيولّد تست Playwright بالـ AI ويشغّله محلياً على <strong>Staging</strong> عشان يصطاد مشاكل الـ production زي الدوسة المزدوجة والـ race conditions.
+  </p>
+
+  <h3>الوحدات الرئيسية</h3>
+  <div class="grid cols-3 modules">
+    <div class="card"><h4>💬 Chat — Slack UI</h4><p>قنوات وDMs وthreads وreactions وpins وclips، بإيموجيز Apple/Slack (<code>SlackText.EmojiImgUrl</code>)، وقناة <code>#prs</code>.</p></div>
+    <div class="card"><h4>📋 Tasks — ClickUp</h4><p>Board (Kanban) بالسحب والإفلات وعرض List، مع فلاتر وتعليقات ومرفقات وسجل نشاط.</p></div>
+    <div class="card"><h4>🔍 Code Reviews &amp; Growth</h4><p><code>/reviews</code>: PR Queue، AI First-Pass Review، مراجعة بشرية من غير درجات، وMonthly Growth Brief.</p></div>
+    <div class="card"><h4>🔗 GitHub Webhook + <code>#prs</code></h4><p><code>POST /api/webhooks/github</code> بتوقيع HMAC-SHA256، ورسالة وthread لكل PR، وCloudflare Tunnel للوصول من بره.</p></div>
+    <div class="card"><h4>🧪 Hybrid Staging QA</h4><p>AI بيكتب <code>.spec.js</code> مرة واحدة، وPlaywright محلي بينفّذه على Staging، والتقرير في thread الـ PR.</p></div>
+    <div class="card"><h4>🖥️ Desktop Shell</h4><p>WPF + WebView2 بيعرض نفس التطبيق، مع دعم رابط الـ Tunnel العام.</p></div>
+  </div>
 
   <h3>الـ Tech Stack</h3>
   <div class="table-wrap">
@@ -317,6 +355,10 @@
       <tr><td>ضغط الميديا</td><td><code>ffmpeg</code> (بيتنادى كـ process خارجي) لضغط الصور والفيديو والصوت</td><td><code>Services/MediaCompressor.cs</code></td></tr>
       <tr><td>تخزين الملفات</td><td>ملفات محلية على السيرفر في <code>App_Data/chat</code> و<code>App_Data/attachments</code></td><td><code>ChatService</code>، <code>TaskService</code></td></tr>
       <tr><td>التشغيل كخدمة</td><td><code>UseWindowsService()</code> + سكريبت <code>scripts/install-service.ps1</code> لتثبيت السيرفر كـ Windows Service</td><td><code>Program.cs</code>، <code>scripts/</code></td></tr>
+      <tr><td>GitHub Integration</td><td>GitHub REST API عن طريق <code>GitHubPrService</code> (مزامنة الـ PRs وجلب الـ diff)، وWebhook endpoint <code>POST /api/webhooks/github</code> بيتحقق من <code>X-Hub-Signature-256</code> بـ HMAC-SHA256</td><td><code>Services/GitHubPrService.cs</code>، <code>Services/GitHubWebhookHandler.cs</code></td></tr>
+      <tr><td>AI</td><td><strong>OpenAI</strong> أو <strong>Gemini</strong> (المزوّد والموديل والـ API key من <code>Reviews → Setup</code>) لمراجعة الـ PRs والـ Growth Briefs وتوليد تستات Playwright، مع <strong>built-in heuristic analyzer</strong> بديل لو مفيش key</td><td><code>Services/AiCodeReviewService.cs</code>، <code>Services/StagingQaService.cs</code></td></tr>
+      <tr><td>Staging QA</td><td><strong>Playwright</strong> (<code>@playwright/test</code> + Chromium) بيتشغّل محلياً بـ <code>npx</code> كـ process من <code>StagingQaService</code>، وطابور خلفي <code>StagingQaQueue</code></td><td><code>%LocalAppData%\AllInOne\playwright-qa</code></td></tr>
+      <tr><td>الوصول من بره الشبكة</td><td><strong>Cloudflare Tunnel</strong> (<code>cloudflared</code>) بيدّي رابط HTTPS عام، والسيرفر بيستخدم <code>UseForwardedHeaders</code> عشان يشوف الـ scheme والـ host الصح</td><td><code>Program.cs</code></td></tr>
       <tr><td>الستايل</td><td>CSS بستايل Slack (لون Aubergine <code>#3f0e40</code> وخط Lato) + ستايل ClickUp لصفحة المهام</td><td><code>wwwroot/slack.css</code>، <code>wwwroot/workspace.css</code>، <code>wwwroot/app.css</code></td></tr>
     </tbody>
   </table>
@@ -327,15 +369,15 @@
   <div class="grid cols-3">
     <div class="card">
       <h4><span class="pill role">Owner</span></h4>
-      <p>صاحب الحساب الأساسي. هو الوحيد اللي يقدر يفتح صفحة <code>Admin</code> ويعمل حسابات للفريق. وعنده صلاحيات الإدارة (<code>canManage</code>) في المهام والقنوات.</p>
+      <p>صاحب الحساب الأساسي. هو الوحيد اللي يقدر يفتح صفحة <code>Admin</code> ويعمل حسابات للفريق ويحدد لكل مطوّر التيم وGitHub username والـ Default Reviewer. وعنده صلاحيات الإدارة (<code>canManage</code>) في المهام والقنوات، وفي <code>/reviews</code> (تاب Setup، وGrowth Briefs لكل الفريق، وتشغيل Staging QA).</p>
     </div>
     <div class="card">
       <h4><span class="pill role">TeamLead</span></h4>
-      <p>عنده <code>canManage</code>: يعمل Lists (Projects) ومهام ويسندها، ويعمل Channels، ويعدّل أو يمسح رسايل غيره.</p>
+      <p>عنده <code>canManage</code>: يعمل Lists (Projects) ومهام ويسندها، ويعمل Channels، ويعدّل أو يمسح رسايل غيره. وفي <code>/reviews</code> يقدر يفتح تاب Setup، ويشوف Growth Briefs الفريق، ويشغّل Staging QA.</p>
     </div>
     <div class="card">
       <h4><span class="pill role">Developer</span></h4>
-      <p>يشوف المهام ويشتغل على المهام المسندة له بس (يعدّلها أو ينقلها)، ويستخدم الشات عادي.</p>
+      <p>يشوف المهام ويشتغل على المهام المسندة له بس (يعدّلها أو ينقلها)، ويستخدم الشات عادي. وفي <code>/reviews</code> يراجع الـ PRs ويشوف الـ Growth Brief بتاعه هو بس، ويشغّل Staging QA بس لو هو الـ reviewer المتعيّن على الـ PR.</p>
     </div>
   </div>
   <div class="note info">التسجيل الذاتي مقفول: صفحة <code>/Account/Register</code> بتعرض "Registration is closed"، والحسابات بتتعمل من <code>Admin</code> بس.</div>
@@ -347,7 +389,7 @@
   <p class="lead">المشروع ماشي على فكرة <strong>Clean Architecture</strong>: الـ Domain في القلب، وحواليه Application ثم Infrastructure ثم الواجهات.</p>
 
   <div class="diagram">
-  <svg viewBox="0 0 1000 640" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="System architecture diagram" font-family="Segoe UI, Tahoma, sans-serif">
+  <svg viewBox="0 0 1200 960" direction="ltr" style="direction:ltr" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="System architecture diagram: clients, Cloudflare Tunnel, GitHub webhook, AllInOne.Web, AI review, Staging QA Playwright runner, SQL Server" font-family="Segoe UI, Tahoma, sans-serif">
     <defs>
       <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
         <path d="M0 0 L10 5 L0 10 z" fill="#522653"/>
@@ -355,104 +397,177 @@
       <marker id="arrowDash" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
         <path d="M0 0 L10 5 L0 10 z" fill="#8a6a8b"/>
       </marker>
+      <marker id="arrowQa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+        <path d="M0 0 L10 5 L0 10 z" fill="#0f766e"/>
+      </marker>
     </defs>
 
     <!-- Clients -->
-    <text x="20" y="30" font-size="15" font-weight="700" fill="#3f0e40">Clients</text>
-    <rect x="20" y="45" width="230" height="110" rx="12" fill="#3f0e40"/>
-    <text x="135" y="80" font-size="16" font-weight="700" fill="#fff" text-anchor="middle">AllInOne.Desktop</text>
-    <text x="135" y="104" font-size="13" fill="#f0e3f0" text-anchor="middle">WPF + WebView2</text>
-    <text x="135" y="126" font-size="12" fill="#d9c6da" text-anchor="middle">MainWindow · ServerSetupWindow</text>
-    <text x="135" y="143" font-size="12" fill="#d9c6da" text-anchor="middle">mic/cam permission auto-grant</text>
+    <text x="20" y="30" font-size="15" font-weight="700" fill="#3f0e40">Clients &amp; external sources</text>
+    <rect x="20" y="45" width="220" height="90" rx="12" fill="#3f0e40"/>
+    <text x="130" y="76" font-size="15" font-weight="700" fill="#fff" text-anchor="middle">AllInOne.Desktop</text>
+    <text x="130" y="98" font-size="12.5" fill="#f0e3f0" text-anchor="middle">WPF + WebView2</text>
+    <text x="130" y="118" font-size="11.5" fill="#d9c6da" text-anchor="middle">MainWindow · ServerSetupWindow</text>
 
-    <rect x="20" y="180" width="230" height="80" rx="12" fill="#522653"/>
-    <text x="135" y="214" font-size="16" font-weight="700" fill="#fff" text-anchor="middle">Browser</text>
-    <text x="135" y="238" font-size="13" fill="#f0e3f0" text-anchor="middle">Edge / Chrome on LAN</text>
+    <rect x="20" y="150" width="220" height="70" rx="12" fill="#522653"/>
+    <text x="130" y="180" font-size="15" font-weight="700" fill="#fff" text-anchor="middle">Browser on LAN</text>
+    <text x="130" y="202" font-size="12.5" fill="#f0e3f0" text-anchor="middle">Edge / Chrome · office network</text>
 
-    <rect x="20" y="300" width="230" height="70" rx="12" fill="#fff" stroke="#c9bcc9"/>
-    <text x="135" y="330" font-size="14" font-weight="700" fill="#3f0e40" text-anchor="middle">Desktop settings</text>
-    <text x="135" y="352" font-size="12" fill="#616061" text-anchor="middle">%AppData%\Expertex\desktop.json</text>
+    <rect x="20" y="235" width="220" height="70" rx="12" fill="#522653"/>
+    <text x="130" y="265" font-size="15" font-weight="700" fill="#fff" text-anchor="middle">Remote teammates</text>
+    <text x="130" y="287" font-size="12.5" fill="#f0e3f0" text-anchor="middle">Browser / phone outside the LAN</text>
+
+    <rect x="20" y="320" width="220" height="70" rx="12" fill="#24292f"/>
+    <text x="130" y="350" font-size="15" font-weight="700" fill="#fff" text-anchor="middle">GitHub Webhook</text>
+    <text x="130" y="372" font-size="12" fill="#d0d7de" text-anchor="middle">pull_request events · HMAC-SHA256</text>
+
+    <rect x="20" y="405" width="220" height="56" rx="12" fill="#fff" stroke="#c9bcc9"/>
+    <text x="130" y="429" font-size="13" font-weight="700" fill="#3f0e40" text-anchor="middle">Desktop settings</text>
+    <text x="130" y="448" font-size="11.5" fill="#616061" text-anchor="middle">%AppData%\Expertex\desktop.json</text>
+
+    <!-- Tunnel -->
+    <rect x="270" y="235" width="150" height="155" rx="12" fill="#fff7ed" stroke="#f6821f" stroke-width="2"/>
+    <text x="345" y="270" font-size="14" font-weight="700" fill="#c2410c" text-anchor="middle">Cloudflare Tunnel</text>
+    <text x="345" y="292" font-size="11.5" fill="#7c2d12" text-anchor="middle">cloudflared (Quick Tunnel)</text>
+    <text x="345" y="310" font-size="11.5" fill="#7c2d12" text-anchor="middle">https://*.trycloudflare.com</text>
+    <text x="345" y="334" font-size="11.5" fill="#7c2d12" text-anchor="middle">→ http://127.0.0.1:5080</text>
+    <text x="345" y="362" font-size="11" fill="#7c2d12" text-anchor="middle">X-Forwarded-Proto / For</text>
+    <text x="345" y="378" font-size="11" fill="#7c2d12" text-anchor="middle">→ UseForwardedHeaders</text>
 
     <!-- Web -->
-    <text x="300" y="30" font-size="15" font-weight="700" fill="#3f0e40">Server (office PC)</text>
-    <rect x="300" y="45" width="400" height="330" rx="14" fill="#fff" stroke="#3f0e40" stroke-width="2"/>
-    <rect x="300" y="45" width="400" height="44" rx="14" fill="#3f0e40"/>
-    <rect x="300" y="70" width="400" height="19" fill="#3f0e40"/>
-    <text x="500" y="73" font-size="17" font-weight="700" fill="#fff" text-anchor="middle">AllInOne.Web</text>
+    <text x="450" y="30" font-size="15" font-weight="700" fill="#3f0e40">Server (office PC)</text>
+    <rect x="450" y="45" width="470" height="600" rx="14" fill="#fff" stroke="#3f0e40" stroke-width="2"/>
+    <rect x="450" y="45" width="470" height="44" rx="14" fill="#3f0e40"/>
+    <rect x="450" y="70" width="470" height="19" fill="#3f0e40"/>
+    <text x="685" y="73" font-size="17" font-weight="700" fill="#fff" text-anchor="middle">AllInOne.Web</text>
 
-    <rect x="318" y="102" width="176" height="80" rx="10" fill="#e6f4fb" stroke="#1d9bd1"/>
-    <text x="406" y="128" font-size="14" font-weight="700" fill="#1264a3" text-anchor="middle">Blazor Interactive</text>
-    <text x="406" y="147" font-size="14" font-weight="700" fill="#1264a3" text-anchor="middle">Server</text>
-    <text x="406" y="168" font-size="11.5" fill="#3b5b6b" text-anchor="middle">Pages · Layout · Shared UI</text>
+    <rect x="466" y="100" width="214" height="74" rx="10" fill="#e6f4fb" stroke="#1d9bd1"/>
+    <text x="573" y="124" font-size="13.5" font-weight="700" fill="#1264a3" text-anchor="middle">Blazor Interactive Server</text>
+    <text x="573" y="144" font-size="11.5" fill="#3b5b6b" text-anchor="middle">Chat · Tasks · /reviews</text>
+    <text x="573" y="161" font-size="11.5" fill="#3b5b6b" text-anchor="middle">Layout · Shared UI · ReconnectModal</text>
 
-    <rect x="506" y="102" width="176" height="80" rx="10" fill="#fdf1e1" stroke="#e8912d"/>
-    <text x="594" y="128" font-size="14" font-weight="700" fill="#a8641a" text-anchor="middle">Identity + Static SSR</text>
-    <text x="594" y="147" font-size="14" font-weight="700" fill="#a8641a" text-anchor="middle">Login</text>
-    <text x="594" y="168" font-size="11.5" fill="#6b4a20" text-anchor="middle">Cookies · Roles · Admin</text>
+    <rect x="690" y="100" width="214" height="74" rx="10" fill="#fdf1e1" stroke="#e8912d"/>
+    <text x="797" y="124" font-size="13.5" font-weight="700" fill="#a8641a" text-anchor="middle">Identity + Static SSR Login</text>
+    <text x="797" y="144" font-size="11.5" fill="#6b4a20" text-anchor="middle">Cookies · Roles · Admin</text>
+    <text x="797" y="161" font-size="11.5" fill="#6b4a20" text-anchor="middle">Team · GitHub · Default reviewer</text>
 
-    <rect x="318" y="194" width="364" height="76" rx="10" fill="#f3eef3" stroke="#522653"/>
-    <text x="500" y="218" font-size="14" font-weight="700" fill="#3f0e40" text-anchor="middle">Real-time Broadcasters (in-process singletons)</text>
-    <text x="500" y="240" font-size="12" fill="#522653" text-anchor="middle">ChatBroadcaster · UnreadTracker · PresenceTracker</text>
-    <text x="500" y="258" font-size="12" fill="#522653" text-anchor="middle">TaskBoardNotifier</text>
+    <rect x="466" y="186" width="438" height="62" rx="10" fill="#f3eef3" stroke="#522653"/>
+    <text x="685" y="209" font-size="13.5" font-weight="700" fill="#3f0e40" text-anchor="middle">Real-time Broadcasters (in-process singletons)</text>
+    <text x="685" y="230" font-size="11" fill="#522653" text-anchor="middle">ChatBroadcaster · UnreadTracker · PresenceTracker · TaskBoardNotifier · ReviewNotifier</text>
 
-    <rect x="318" y="282" width="176" height="76" rx="10" fill="#e3f4ee" stroke="#007a5a"/>
-    <text x="406" y="310" font-size="14" font-weight="700" fill="#007a5a" text-anchor="middle">Web Services</text>
-    <text x="406" y="331" font-size="12" fill="#2d5a4b" text-anchor="middle">ChatService · TaskService</text>
-    <text x="406" y="348" font-size="12" fill="#2d5a4b" text-anchor="middle">MediaCompressor · SlackText</text>
+    <rect x="466" y="260" width="214" height="84" rx="10" fill="#f1f5f9" stroke="#475569"/>
+    <text x="573" y="284" font-size="13.5" font-weight="700" fill="#334155" text-anchor="middle">GitHub Webhook endpoint</text>
+    <text x="573" y="304" font-size="11.5" fill="#475569" text-anchor="middle">POST /api/webhooks/github</text>
+    <text x="573" y="321" font-size="11.5" fill="#475569" text-anchor="middle">GitHubWebhookHandler</text>
+    <text x="573" y="337" font-size="11.5" fill="#475569" text-anchor="middle">HMAC-SHA256 · 202 Accepted</text>
 
-    <rect x="506" y="282" width="176" height="76" rx="10" fill="#e3f4ee" stroke="#007a5a"/>
-    <text x="594" y="310" font-size="14" font-weight="700" fill="#007a5a" text-anchor="middle">EF Core</text>
-    <text x="594" y="331" font-size="12" fill="#2d5a4b" text-anchor="middle">ApplicationDbContext</text>
-    <text x="594" y="348" font-size="12" fill="#2d5a4b" text-anchor="middle">IdentitySeed · Migrations</text>
+    <rect x="690" y="260" width="214" height="84" rx="10" fill="#ede9fe" stroke="#7c3aed"/>
+    <text x="797" y="284" font-size="13.5" font-weight="700" fill="#6d28d9" text-anchor="middle">AI Code Review &amp; Growth</text>
+    <text x="797" y="304" font-size="11.5" fill="#5b21b6" text-anchor="middle">AiCodeReviewService · ReviewService</text>
+    <text x="797" y="321" font-size="11.5" fill="#5b21b6" text-anchor="middle">OpenAI / Gemini</text>
+    <text x="797" y="337" font-size="11.5" fill="#5b21b6" text-anchor="middle">+ built-in heuristic fallback</text>
 
-    <!-- Application -->
-    <rect x="300" y="410" width="400" height="80" rx="12" fill="#fff" stroke="#1d9bd1" stroke-width="2"/>
-    <text x="500" y="440" font-size="16" font-weight="700" fill="#1264a3" text-anchor="middle">AllInOne.Application</text>
-    <text x="500" y="463" font-size="12.5" fill="#3b5b6b" text-anchor="middle">IChatService · ITaskService · DTOs · ChatKeys</text>
+    <rect x="466" y="356" width="438" height="96" rx="10" fill="#ccfbf1" stroke="#0f766e"/>
+    <text x="685" y="380" font-size="13.5" font-weight="700" fill="#0f766e" text-anchor="middle">Local Playwright Staging QA Runner</text>
+    <text x="685" y="401" font-size="11.5" fill="#115e59" text-anchor="middle">StagingQaQueue (BackgroundService) → StagingQaService</text>
+    <text x="685" y="419" font-size="11.5" fill="#115e59" text-anchor="middle">AI writes .spec.js → guardrail → npx playwright test</text>
+    <text x="685" y="437" font-size="11.5" fill="#115e59" text-anchor="middle">%LocalAppData%\AllInOne\playwright-qa · 1 selector retry</text>
 
-    <!-- Infrastructure -->
-    <rect x="300" y="525" width="400" height="80" rx="12" fill="#fff" stroke="#007a5a" stroke-width="2"/>
-    <text x="500" y="555" font-size="16" font-weight="700" fill="#007a5a" text-anchor="middle">AllInOne.Infrastructure</text>
-    <text x="500" y="578" font-size="12.5" fill="#2d5a4b" text-anchor="middle">AddInfrastructure() — placeholder حالياً (مفيهوش implementations)</text>
+    <rect x="466" y="464" width="214" height="76" rx="10" fill="#e3f4ee" stroke="#007a5a"/>
+    <text x="573" y="490" font-size="13.5" font-weight="700" fill="#007a5a" text-anchor="middle">Web Services</text>
+    <text x="573" y="510" font-size="11.5" fill="#2d5a4b" text-anchor="middle">ChatService · TaskService</text>
+    <text x="573" y="527" font-size="11.5" fill="#2d5a4b" text-anchor="middle">GitHubPrService · SlackText</text>
 
-    <!-- Storage -->
-    <rect x="750" y="300" width="230" height="90" rx="12" fill="#fff" stroke="#1264a3" stroke-width="2"/>
-    <text x="865" y="332" font-size="15" font-weight="700" fill="#1264a3" text-anchor="middle">SQL Server</text>
-    <text x="865" y="354" font-size="12.5" fill="#3b5b6b" text-anchor="middle">LocalDB (dev) / Express (office)</text>
-    <text x="865" y="373" font-size="12.5" fill="#3b5b6b" text-anchor="middle">Database: AllInOne</text>
+    <rect x="690" y="464" width="214" height="76" rx="10" fill="#e3f4ee" stroke="#007a5a"/>
+    <text x="797" y="490" font-size="13.5" font-weight="700" fill="#007a5a" text-anchor="middle">EF Core</text>
+    <text x="797" y="510" font-size="11.5" fill="#2d5a4b" text-anchor="middle">ApplicationDbContext</text>
+    <text x="797" y="527" font-size="11.5" fill="#2d5a4b" text-anchor="middle">IdentitySeed · 11 Migrations</text>
 
-    <rect x="750" y="415" width="230" height="80" rx="12" fill="#fff" stroke="#e8912d" stroke-width="2"/>
-    <text x="865" y="447" font-size="15" font-weight="700" fill="#a8641a" text-anchor="middle">Local media storage</text>
-    <text x="865" y="469" font-size="12.5" fill="#6b4a20" text-anchor="middle">App_Data/chat</text>
-    <text x="865" y="486" font-size="12.5" fill="#6b4a20" text-anchor="middle">App_Data/attachments</text>
+    <rect x="466" y="552" width="438" height="76" rx="10" fill="#f8fafc" stroke="#94a3b8"/>
+    <text x="685" y="577" font-size="13.5" font-weight="700" fill="#334155" text-anchor="middle">HTTP endpoints</text>
+    <text x="685" y="598" font-size="11.5" fill="#475569" text-anchor="middle">/health · /chat/attachments/{id} · /tasks/attachments/{id}</text>
+    <text x="685" y="615" font-size="11.5" fill="#475569" text-anchor="middle">/qa-screenshots/{runId}/{fileName} · login required</text>
 
-    <!-- Domain -->
-    <rect x="750" y="525" width="230" height="80" rx="12" fill="#3f0e40"/>
-    <text x="865" y="557" font-size="16" font-weight="700" fill="#fff" text-anchor="middle">AllInOne.Domain</text>
-    <text x="865" y="580" font-size="12.5" fill="#f0e3f0" text-anchor="middle">Entities · Enums · AppRoles</text>
+    <!-- External services -->
+    <text x="950" y="30" font-size="15" font-weight="700" fill="#3f0e40">External services &amp; storage</text>
+    <rect x="950" y="45" width="230" height="80" rx="12" fill="#fff" stroke="#24292f" stroke-width="2"/>
+    <text x="1065" y="76" font-size="15" font-weight="700" fill="#24292f" text-anchor="middle">GitHub REST API</text>
+    <text x="1065" y="98" font-size="12" fill="#57606a" text-anchor="middle">GitHubPrService · sync PRs + diff</text>
 
-    <!-- Arrows -->
-    <line x1="250" y1="100" x2="298" y2="120" stroke="#522653" stroke-width="2" marker-end="url(#arrow)"/>
-    <line x1="250" y1="220" x2="298" y2="170" stroke="#522653" stroke-width="2" marker-end="url(#arrow)"/>
-    <text x="262" y="92" font-size="11" fill="#522653">HTTP</text>
-    <line x1="135" y1="300" x2="135" y2="262" stroke="#8a6a8b" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrowDash)"/>
+    <rect x="950" y="145" width="230" height="80" rx="12" fill="#fff" stroke="#7c3aed" stroke-width="2"/>
+    <text x="1065" y="176" font-size="15" font-weight="700" fill="#6d28d9" text-anchor="middle">OpenAI / Gemini API</text>
+    <text x="1065" y="198" font-size="12" fill="#5b21b6" text-anchor="middle">AI review · growth brief · QA spec</text>
 
-    <line x1="500" y1="375" x2="500" y2="408" stroke="#522653" stroke-width="2" marker-end="url(#arrow)"/>
-    <text x="510" y="397" font-size="11" fill="#522653">uses interfaces</text>
-    <line x1="500" y1="490" x2="500" y2="523" stroke="#8a6a8b" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrowDash)"/>
+    <rect x="950" y="300" width="230" height="100" rx="12" fill="#fff" stroke="#0f766e" stroke-width="2"/>
+    <text x="1065" y="332" font-size="15" font-weight="700" fill="#0f766e" text-anchor="middle">Staging App</text>
+    <text x="1065" y="354" font-size="12" fill="#115e59" text-anchor="middle">Staging Base URL (Setup)</text>
+    <text x="1065" y="373" font-size="12" fill="#115e59" text-anchor="middle">+ Shopify Dev Store</text>
+    <text x="1065" y="390" font-size="11.5" fill="#115e59" text-anchor="middle">headless Chromium tests</text>
 
-    <line x1="700" y1="320" x2="748" y2="335" stroke="#522653" stroke-width="2" marker-end="url(#arrow)"/>
-    <line x1="700" y1="350" x2="748" y2="445" stroke="#522653" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="950" y="420" width="230" height="80" rx="12" fill="#fff" stroke="#1264a3" stroke-width="2"/>
+    <text x="1065" y="452" font-size="15" font-weight="700" fill="#1264a3" text-anchor="middle">SQL Server</text>
+    <text x="1065" y="474" font-size="12" fill="#3b5b6b" text-anchor="middle">LocalDB (dev) / Express (office)</text>
+    <text x="1065" y="491" font-size="12" fill="#3b5b6b" text-anchor="middle">Database: AllInOne</text>
 
-    <line x1="700" y1="450" x2="748" y2="550" stroke="#8a6a8b" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrowDash)"/>
-    <line x1="700" y1="565" x2="748" y2="565" stroke="#8a6a8b" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrowDash)"/>
-    <line x1="865" y1="525" x2="640" y2="492" stroke="#8a6a8b" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrowDash)"/>
+    <rect x="950" y="520" width="230" height="90" rx="12" fill="#fff" stroke="#e8912d" stroke-width="2"/>
+    <text x="1065" y="550" font-size="15" font-weight="700" fill="#a8641a" text-anchor="middle">Local file storage</text>
+    <text x="1065" y="571" font-size="12" fill="#6b4a20" text-anchor="middle">App_Data/chat · App_Data/attachments</text>
+    <text x="1065" y="589" font-size="12" fill="#6b4a20" text-anchor="middle">wwwroot/qa-screenshots/{runId}</text>
+
+    <!-- Layers -->
+    <rect x="450" y="690" width="470" height="76" rx="12" fill="#fff" stroke="#1d9bd1" stroke-width="2"/>
+    <text x="685" y="720" font-size="16" font-weight="700" fill="#1264a3" text-anchor="middle">AllInOne.Application</text>
+    <text x="685" y="743" font-size="12.5" fill="#3b5b6b" text-anchor="middle">IChatService · ITaskService · DTOs · ChatKeys (incl. ChatKeys.Prs)</text>
+
+    <rect x="450" y="810" width="470" height="70" rx="12" fill="#fff" stroke="#007a5a" stroke-width="2"/>
+    <text x="685" y="840" font-size="16" font-weight="700" fill="#007a5a" text-anchor="middle">AllInOne.Infrastructure</text>
+    <text x="685" y="862" font-size="12.5" fill="#2d5a4b" text-anchor="middle">AddInfrastructure() — placeholder حالياً (مفيهوش implementations)</text>
+
+    <rect x="950" y="690" width="230" height="80" rx="12" fill="#3f0e40"/>
+    <text x="1065" y="722" font-size="16" font-weight="700" fill="#fff" text-anchor="middle">AllInOne.Domain</text>
+    <text x="1065" y="744" font-size="12" fill="#f0e3f0" text-anchor="middle">Tasks · Chat · Reviews · StagingQaRun</text>
+    <text x="1065" y="760" font-size="12" fill="#f0e3f0" text-anchor="middle">Enums · AppRoles · DevTeams</text>
+
+    <!-- Arrows: clients -->
+    <line x1="240" y1="90" x2="448" y2="120" stroke="#522653" stroke-width="2" marker-end="url(#arrow)"/>
+    <line x1="240" y1="185" x2="448" y2="160" stroke="#522653" stroke-width="2" marker-end="url(#arrow)"/>
+    <text x="300" y="150" font-size="11" fill="#522653">HTTP (LAN)</text>
+    <line x1="240" y1="270" x2="268" y2="290" stroke="#522653" stroke-width="2" marker-end="url(#arrow)"/>
+    <line x1="240" y1="355" x2="268" y2="335" stroke="#522653" stroke-width="2" marker-end="url(#arrow)"/>
+    <line x1="420" y1="312" x2="448" y2="312" stroke="#522653" stroke-width="2" marker-end="url(#arrow)"/>
+    <text x="424" y="304" font-size="10.5" fill="#522653">HTTP</text>
+    <line x1="130" y1="405" x2="130" y2="392" stroke="#8a6a8b" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrowDash)"/>
+
+    <!-- Arrows: external -->
+    <line x1="920" y1="85" x2="946" y2="85" stroke="#522653" stroke-width="2" marker-end="url(#arrow)"/>
+    <line x1="920" y1="185" x2="946" y2="185" stroke="#522653" stroke-width="2" marker-end="url(#arrow)"/>
+    <line x1="920" y1="404" x2="946" y2="360" stroke="#0f766e" stroke-width="2" marker-end="url(#arrowQa)"/>
+    <text x="922" y="392" font-size="10.5" fill="#0f766e">Chromium</text>
+    <line x1="920" y1="490" x2="946" y2="460" stroke="#522653" stroke-width="2" marker-end="url(#arrow)"/>
+    <line x1="920" y1="520" x2="946" y2="555" stroke="#522653" stroke-width="2" marker-end="url(#arrow)"/>
+
+    <!-- QA report back to #prs -->
+    <path d="M466 430 C 440 430, 440 140, 464 140" fill="none" stroke="#0f766e" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrowQa)"/>
+    <text x="436" y="470" font-size="10.5" fill="#0f766e" text-anchor="middle">report →</text>
+    <text x="436" y="484" font-size="10.5" fill="#0f766e" text-anchor="middle">#prs thread</text>
+
+    <!-- Layers -->
+    <line x1="685" y1="645" x2="685" y2="688" stroke="#522653" stroke-width="2" marker-end="url(#arrow)"/>
+    <text x="695" y="672" font-size="11" fill="#522653">uses interfaces</text>
+    <line x1="685" y1="766" x2="685" y2="808" stroke="#8a6a8b" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrowDash)"/>
+    <line x1="920" y1="728" x2="948" y2="728" stroke="#8a6a8b" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrowDash)"/>
+    <line x1="920" y1="845" x2="1065" y2="845" stroke="#8a6a8b" stroke-width="1.6" stroke-dasharray="5 4"/>
+    <line x1="1065" y1="845" x2="1065" y2="772" stroke="#8a6a8b" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrowDash)"/>
   </svg>
   </div>
 
   <h3>إزاي تقرا الرسم</h3>
   <ul>
-    <li><strong>Clients:</strong> نافذة <code>AllInOne.Desktop</code> (WPF فيها <code>WebView2</code>) والمتصفح، الاتنين بيفتحوا نفس تطبيق الويب على السيرفر عن طريق HTTP.</li>
+    <li><strong>Clients:</strong> نافذة <code>AllInOne.Desktop</code> (WPF فيها <code>WebView2</code>) والمتصفح على الشبكة المحلية، بيفتحوا نفس تطبيق الويب على السيرفر عن طريق HTTP.</li>
+    <li><strong>Remote teammates &amp; GitHub Webhook:</strong> الزملاء اللي بره المكتب وGitHub نفسهم بيوصلوا للسيرفر عن طريق <strong>Cloudflare Tunnel</strong> برابط HTTPS عام، والـ tunnel بيحوّل الطلبات لـ <code>http://127.0.0.1:5080</code>. السيرفر بيستخدم <code>UseForwardedHeaders</code> (مع <code>X-Forwarded-For</code> و<code>X-Forwarded-Proto</code>) عشان يعرف إن الطلب الأصلي كان HTTPS، فالـ cookies والـ redirects ولينكات <code>#prs</code> تطلع صح.</li>
+    <li><strong>GitHub Webhook endpoint:</strong> <code>POST /api/webhooks/github</code> بيتحقق من التوقيع HMAC-SHA256 في <code>GitHubWebhookHandler</code>، ويحفظ الـ PR، ويرد <code>202 Accepted</code>، ويكمل في الخلفية (نشر في <code>#prs</code> وإشعار الـ reviewer).</li>
+    <li><strong>AI Code Review &amp; Growth Service:</strong> <code>AiCodeReviewService</code> و<code>ReviewService</code> بيستخدموا <strong>OpenAI</strong> أو <strong>Gemini</strong>، ولو مفيش API key أو الطلب فشل بيستخدموا الـ built-in heuristic analyzer. و<code>GitHubPrService</code> بيجيب الـ PRs والـ diff من <strong>GitHub REST API</strong>.</li>
+    <li><strong>Local Playwright Staging QA Runner:</strong> <code>StagingQaQueue</code> بيسلّم الـ run لـ <code>StagingQaService</code>، اللي بيولّد <code>.spec.js</code> بالـ AI ويشغّل <code>npx playwright test</code> على <strong>Staging App / Shopify Dev Store</strong>، وبعدين ينشر التقرير في thread الـ PR في <code>#prs</code> (السهم المتقطع الأخضر) ويعرض الـ screenshots من <code>/qa-screenshots/{runId}</code>.</li>
     <li><strong><code>AllInOne.Web</code>:</strong> هو السيرفر والواجهة مع بعض: صفحات Blazor Interactive Server، وASP.NET Core Identity، وصفحة Login اللي بتترندر Static SSR بفورم POST عادي، والـ broadcasters المسؤولة عن التحديث اللحظي.</li>
     <li><strong><code>AllInOne.Application</code>:</strong> فيه الـ interfaces (<code>IChatService</code>، <code>ITaskService</code>) والـ DTOs. الصفحات بتتعامل مع الـ interfaces دي.</li>
     <li><strong>ملاحظة مهمة عن مكان التنفيذ:</strong> تنفيذ <code>IChatService</code> و<code>ITaskService</code> موجود فعلياً في <code>src/AllInOne.Web/Services/</code> (<code>ChatService</code> و<code>TaskService</code>)، وكمان <code>ApplicationDbContext</code> والـ migrations موجودين في <code>src/AllInOne.Web/Data/</code>. مشروع <code>AllInOne.Infrastructure</code> موجود في الـ solution بس محتواه حالياً <code>AddInfrastructure()</code> بترجع الـ services زي ما هي من غير أي تسجيل.</li>
@@ -478,10 +593,10 @@
 <!-- ===================== 3. PHASES ===================== -->
 <section class="block" id="phases">
   <h2><span class="dot"></span> 3. إزاي المشروع اتبنى — خطوة بخطوة (How It Was Built — Phase by Phase)</h2>
-  <p class="lead">المراحل مرتبة حسب تطور المشروع. ترتيب الـ migrations في قاعدة البيانات بيأكد تسلسل الأساس: Identity، ثم Tasks، ثم Chat ومرفقاته، ثم Threads والـ Unreads.</p>
+  <p class="lead">المراحل مرتبة حسب تطور المشروع. ترتيب الـ migrations في قاعدة البيانات بيأكد التسلسل: Identity، ثم Tasks، ثم Chat ومرفقاته، ثم Threads والـ Unreads، ثم Code Reviews &amp; Growth، ثم الـ Webhook وthreads قناة <code>#prs</code>، ثم Staging QA.</p>
 
   <div class="note info">
-    <strong>ملحوظة:</strong> ملف <code>README.md</code> لسه بيوصف 3 مراحل بس (Login والـ shell، ثم Tasks، ثم Chat)، فالمراحل 3 و4 و5 اللي تحت متجمّعة من حالة الكود الحالية مش من الـ README.
+    <strong>ملحوظة:</strong> ملف <code>README.md</code> لسه بيوصف 3 مراحل بس (Login والـ shell، ثم Tasks، ثم Chat)، فالمراحل من 3 لـ 8 اللي تحت متجمّعة من حالة الكود الحالية مش من الـ README.
   </div>
 
   <ol class="timeline">
@@ -543,10 +658,10 @@
         </ul>
       </div>
     </li>
-    <li class="latest">
+    <li>
       <span class="marker">5</span>
       <div class="phase">
-        <h3>Phase 5 — تحسين لوحة المهام بستايل ClickUp + زرار Login <span class="pill latest">الأحدث</span></h3>
+        <h3>Phase 5 — تحسين لوحة المهام بستايل ClickUp + زرار Login <span class="pill done">منفّذ</span></h3>
         <ul>
           <li>عرضين في <code>Tasks.razor</code>: <strong>Board</strong> و<strong>List</strong>، مع عدّاد للمهام المطابقة للفلاتر.</li>
           <li>سحب وإفلات الكروت بين الأعمدة (HTML drag &amp; drop: <code>draggable</code>، <code>ondragstart</code>، <code>ondrop</code>) مع تمييز العمود المستهدف (<code>is-drop-target</code>).</li>
@@ -559,13 +674,53 @@
         </ul>
       </div>
     </li>
+    <li>
+      <span class="marker">6</span>
+      <div class="phase">
+        <h3>Phase 6 — Code Reviews &amp; Developer Growth (<code>/reviews</code>) <span class="pill done">منفّذ</span></h3>
+        <ul>
+          <li>صفحة <code>/reviews</code> اتحولت من placeholder لصفحة كاملة بتلات تابات: <strong>PR Queue</strong>، <strong>Growth &amp; Coaching</strong>، و<strong>Setup</strong>.</li>
+          <li>Entities جديدة: <code>ReviewSettings</code>، <code>ReviewRepository</code>، <code>PullRequestRecord</code>، <code>PullRequestReviewAction</code>، <code>AiPrReviewResult</code>، <code>DeveloperGrowthBrief</code>، وإضافة <code>Team</code> و<code>GitHubUsername</code> لـ <code>ApplicationUser</code>.</li>
+          <li>Services: <code>GitHubPrService</code> (مزامنة GitHub)، <code>AiCodeReviewService</code> (OpenAI / Gemini + heuristic fallback)، <code>ReviewService</code>، و<code>ReviewNotifier</code>.</li>
+          <li>AI First-Pass Review مع سؤالين فهم للمؤلف، ومراجعة بشرية تقنية (Approve / Request Changes / Comment) من غير درجات، وMonthly Impact &amp; Growth Brief.</li>
+          <li>كارت Code review في <code>Home</code> بقى يعرض عدد الـ PRs اللي محتاجة مراجعة.</li>
+          <li>Migration: <code>20261225051356_AddCodeReviewAndGrowthModule</code>.</li>
+        </ul>
+      </div>
+    </li>
+    <li>
+      <span class="marker">7</span>
+      <div class="phase">
+        <h3>Phase 7 — GitHub Webhook + قناة <code>#prs</code> + Cloudflare Tunnel <span class="pill done">منفّذ</span></h3>
+        <ul>
+          <li>Endpoint <code>POST /api/webhooks/github</code> مع تحقق HMAC-SHA256 من <code>X-Hub-Signature-256</code> ورد <code>202 Accepted</code> ومعالجة في الخلفية.</li>
+          <li>قناة <code>#prs</code> (<code>ChatKeys.Prs</code>) فيها رسالة رئيسية واحدة لكل PR، والـ thread بتاعها للنقاش وتحديثات الـ commits والـ merge والمراجعة.</li>
+          <li><strong>Default Reviewer</strong> لكل مطوّر (<code>ApplicationUser.DefaultReviewerUserId</code>) بيتظبط من <code>Admin</code>، وإشعار DM للـ reviewer.</li>
+          <li><code>UseForwardedHeaders</code> عشان السيرفر يشتغل صح ورا Cloudflare Tunnel.</li>
+          <li>Migration: <code>20261225081622_AddPrWebhookAndThreads</code>.</li>
+        </ul>
+      </div>
+    </li>
+    <li class="latest">
+      <span class="marker">8</span>
+      <div class="phase">
+        <h3>Phase 8 — Hybrid Staging QA (Playwright + AI) + تحسينات الواجهة <span class="pill latest">الأحدث</span></h3>
+        <ul>
+          <li>Entity <code>StagingQaRun</code> وطابور خلفي <code>StagingQaQueue</code> ومحرّك <code>StagingQaService</code>: AI بيكتب <code>.spec.js</code>، وGuardrail ثابت، وتشغيل Playwright محلي، وAuto-Retry واحد لأخطاء الـ selectors.</li>
+          <li>إعدادات Staging في <code>Reviews → Setup</code>، وزرار <strong>Run Staging QA</strong> في الـ drawer، وتشغيل تلقائي عند الـ merge أو الـ approve.</li>
+          <li>تقرير في thread الـ PR في <code>#prs</code>، وscreenshots محمية بتسجيل الدخول على <code>/qa-screenshots/{runId}/{fileName}</code>.</li>
+          <li><code>ReconnectModal</code> بتصميم dark glassmorphic، وإيموجيز Apple/Slack في الـ picker والرسايل والـ reactions، وdropdowns بستايل Slack في <code>/reviews</code>، وإصلاح زرار Open only.</li>
+          <li>Migration: <code>20261225091248_AddStagingQaModule</code>.</li>
+        </ul>
+      </div>
+    </li>
     <li class="soon">
       <span class="marker">→</span>
       <div class="phase">
         <h3>الخطوات الجاية (Roadmap) <span class="pill soon">لسه مش متنفذ</span></h3>
         <ul>
-          <li><strong>GitHub PRs + AI Code Review:</strong> صفحة <code>/reviews</code> حالياً placeholder مكتوب فيها "Code review comes later" و"Coming in a later phase"، وكارت Code review في <code>Home</code> بيعرض حالة فاضية.</li>
           <li><strong>Windows Service:</strong> الكود جاهز جزئياً: <code>Program.cs</code> فيه <code>UseWindowsService()</code>، والـ README بيشرح <code>scripts/install-service.ps1</code> اللي بيعمل Service اسمه <code>Expertex</code> ويفتح port 5080 في الـ firewall.</li>
+          <li><strong>Cloudflare Tunnel ثابت:</strong> الـ Quick Tunnel الحالي بيدّي رابط <code>trycloudflare.com</code> بيتغيّر مع كل تشغيل؛ الربط بدومين ثابت محتاج named tunnel.</li>
           <li><strong>نسخ احتياطي تلقائي لـ SQL Server:</strong> مفيش أي كود خاص بيه في الـ repository حالياً.</li>
         </ul>
       </div>
@@ -573,9 +728,176 @@
   </ol>
 </section>
 
+<!-- ===================== 4. MODULES & WORKFLOWS ===================== -->
+<section class="block" id="modules">
+  <h2><span class="dot"></span> 4. الوحدات الجديدة ومسارات العمل (New Modules &amp; Workflows)</h2>
+  <p class="lead">شرح مفصّل للوحدات اللي اتضافت بعد الشات والمهام: <code>/reviews</code>، والـ GitHub Webhook وقناة <code>#prs</code>، والـ Staging QA، وتحسينات الواجهة.</p>
+
+  <!-- 4.1 -->
+  <h3 id="mod-reviews">4.1 Code Reviews &amp; Developer Growth — <code>/reviews</code></h3>
+  <p>صفحة <code>Reviews.razor</code> (<code>[Authorize]</code>) فيها 3 تابات، والتاب بيتحدد كمان من الـ query: <code>/reviews?tab=growth</code>، و<code>/reviews?pr={id}</code> بيفتح الـ PR مباشرة.</p>
+  <div class="grid cols-3">
+    <div class="card">
+      <h4>PR Queue</h4>
+      <p>قائمة الـ PRs المتزامنة من GitHub، مع عدّاد اللي محتاجة مراجعة، وزرار <strong>Sync GitHub</strong>. فلاتر التيم <code>All / Backend / Frontend</code> بشكل pills، وبحث "Search PRs, authors..."، وdropdowns مخصصة بستايل Slack للـ repo والحالة، وزرار "Open only".</p>
+    </div>
+    <div class="card">
+      <h4>Growth &amp; Coaching</h4>
+      <p>الـ <strong>Monthly Impact &amp; Growth Brief</strong> لكل مطوّر، مع اختيار الشهر (آخر 12 شهر عن طريق <code>ReviewPeriods</code>) وزرار Generate Brief / Regenerate.</p>
+    </div>
+    <div class="card">
+      <h4>Setup <span class="pill role">Owner / TeamLead</span></h4>
+      <p>GitHub token، ومزوّد الـ AI والموديل والـ API key، والـ Webhook Secret، وإعدادات <strong>Staging QA (Playwright)</strong>، والـ <strong>Tracked Repositories</strong> (Owner، Repo name، Team، Default branch، Review guidelines).</p>
+    </div>
+  </div>
+
+  <h4>الفرق (Backend / Frontend) والـ Default Reviewer</h4>
+  <ul>
+    <li>كل <code>ReviewRepository</code> ليه <code>Team</code> (<code>Backend</code> أو <code>Frontend</code> من <code>DevTeams</code>)، فكل PR بياخد تيم الـ repo بتاعه.</li>
+    <li>من صفحة <code>Admin</code> (للـ Owner) بيتحدد لكل مستخدم: <strong>Dev team</strong> (<code>ApplicationUser.Team</code>)، و<strong>GitHub username</strong> (<code>GitHubUsername</code>) اللي بيربط مؤلف الـ PR على GitHub بحسابه في النظام، و<strong>Default reviewer</strong> (<code>DefaultReviewerUserId</code>).</li>
+    <li>لما الـ PR يتسجّل، <code>GitHubPrService.AssignDefaultReviewer</code> أو <code>ReviewService.ApplyDefaultReviewerAsync</code> بيحط الـ Default Reviewer بتاع المؤلف كـ <code>AssignedReviewerId</code> لو مفيش reviewer متعيّن، وبشرط ما يكونش المؤلف نفسه.</li>
+    <li>تغيير الـ reviewer يدوياً من الـ drawer مسموح، والمؤلف ميقدرش يكون reviewer لنفسه، والـ reviewer الجديد بيوصله DM.</li>
+  </ul>
+
+  <h4>AI First-Pass Review + أسئلة الفهم</h4>
+  <ol class="flow">
+    <li>من الـ drawer بتدوس <strong>Run AI Review</strong> (أو بيشتغل تلقائياً لما الـ PR يتعلن في <code>#prs</code> أو تيجي commits جديدة).</li>
+    <li><code>ReviewService.RunAiReviewAsync</code> بيجيب ملفات الـ diff من GitHub عن طريق <code>GitHubPrService.GetPullRequestFilesAsync</code>.</li>
+    <li><code>AiCodeReviewService.ReviewPullRequestAsync</code> بيعمل الأول تحليل heuristic محلي (<code>AnalyzeHeuristically</code>: أسرار متسربة، <code>.Result</code>/<code>.Wait()</code>، <code>TODO</code>، <code>console.log</code>، <code>catch</code> فاضي، Raw SQL متجمّع بالنصوص، <code>innerHTML</code>/<code>MarkupString</code>، استدعاءات DB جوه loops، <code>[AllowAnonymous]</code>).</li>
+    <li>لو فيه AI API key محفوظ، بيبعت الـ diff (لحد 45,000 حرف) مع Review guidelines بتاعة الـ repo لـ <strong>OpenAI</strong> أو <strong>Gemini</strong> ويطلب JSON. لو مفيش key أو الطلب فشل، النتيجة بتبقى من الـ <strong>built-in analyzer</strong> (<code>heuristics-v1</code>).</li>
+    <li>النتيجة بتتحفظ في <code>AiPrReviewResult</code> مربوطة بالـ <code>HeadSha</code>: ملخص، وFindings بمستويات <code>Critical</code> / <code>Warning</code> / <code>Suggestion</code> مع الملف والسطر، وComplexity (<code>Simple</code> / <code>Moderate</code> / <code>Complex</code>)، والـ Topics، و<strong>سؤالين فهم للمؤلف</strong> (<code>QuestionsForAuthorJson</code> — بالظبط سؤالين) عشان الـ reviewer يتأكد إن المؤلف فاهم التغيير.</li>
+    <li>لو الـ <code>HeadSha</code> اتغيّر بعد المراجعة، الـ drawer بيعرض "New commits since this review — re-run it".</li>
+  </ol>
+
+  <h4>Diff Viewer عند الطلب</h4>
+  <p>قسم <strong>Changes</strong> في الـ drawer مش بيحمّل الـ diff غير لما تدوس <strong>Load Diff</strong>، وساعتها <code>ReviewService.GetPullRequestDiffAsync</code> بيجيب الملفات والـ patches من GitHub، وكل ملف بيتعرض في <code>&lt;details&gt;</code> مع حالته (added / modified / removed).</p>
+
+  <h4>المراجعة البشرية: تقنية بس، من غير درجات</h4>
+  <ul>
+    <li>قسم <strong>Human Review</strong> فيه 3 قرارات (<code>ReviewDecisions</code>): <strong>Approve</strong>، <strong>Request Changes</strong>، <strong>Comment</strong> — وكل قرار بيتسجل في <code>PullRequestReviewAction</code> ويظهر في timeline.</li>
+    <li><strong>مفيش أي تقييم رقمي بين الزملاء</strong>؛ الواجهة مكتوب فيها "Reviews are technical only — no peer scores".</li>
+    <li>Request Changes وComment لازم معاهم تعليق، والمؤلف ميقدرش يعمل Approve أو Request Changes على الـ PR بتاعه.</li>
+    <li>حالة المراجعة (<code>ReviewStatus</code>): <code>NeedsReview</code> → <code>ChangesRequested</code> أو <code>Approved</code>. ولو المؤلف عمل push لـ commits جديدة بعد Request Changes، الحالة بترجع <code>NeedsReview</code>.</li>
+    <li>المؤلف بيوصله DM بنتيجة المراجعة، والقرار بيتكتب كمان كرد في thread الـ PR جوه <code>#prs</code>.</li>
+  </ul>
+
+  <h4>Monthly Impact &amp; Growth Brief</h4>
+  <p>بيتولّد لكل مطوّر لكل شهر (<code>PeriodKey</code> بصيغة <code>yyyy-MM</code>) وبيتحفظ في <code>DeveloperGrowthBrief</code>. <strong>مفيهوش درجة واحدة</strong> — الواجهة بتكتب "No single grade — evidence, growth &amp; coaching". بيتبني من أدلة محايدة: الـ PRs اللي اتعملت merge في الشهر، والمهام اللي خلصت (<code>Done</code>) ونسبة اللي اتسلّم في معاده، والمراجعات اللي المطوّر عملها لزملائه، ونتائج الـ AI review.</p>
+  <div class="grid cols-2">
+    <div class="card">
+      <h4>Learning Curve (4 رسومات)</h4>
+      <ul>
+        <li><strong>Critical + Warning findings</strong> — Lower is better</li>
+        <li><strong>Complex PRs handled</strong> — Higher means more ownership</li>
+        <li><strong>On-time delivery %</strong> — Tasks done by due date</li>
+        <li><strong>Reviews given</strong> — Helping teammates</li>
+      </ul>
+      <p>كل شهر محفوظ بيبقى نقطة على الرسم (آخر 6 شهور)، والرسومات SVG inline.</p>
+    </div>
+    <div class="card">
+      <h4>أقسام الـ Brief</h4>
+      <ul>
+        <li><strong>Strengths</strong> وملخص الشهر مع سرد من الـ AI (<code>AiNarrative</code>).</li>
+        <li><strong>Shipped Impact</strong>: عدد الـ PRs المتسلّمة والـ Complex منها والمهام المكتملة.</li>
+        <li><strong>Recurring Patterns to Watch</strong> مقابل <strong>Resolved Since Last Month</strong>.</li>
+        <li><strong>Tech Breadth &amp; Topics Touched</strong> (<code>TopicsObservedJson</code>، <code>BreadthSummary</code>).</li>
+        <li><strong>TeamLead Coaching Plan</strong> (للـ 1-on-1s) و<strong>Next Month Study Plan (for TeamLead)</strong> (<code>NextMonthStudyPlanJson</code>: Topic، Why، SuggestedGoal).</li>
+      </ul>
+    </div>
+  </div>
+  <div class="note info"><strong>RBAC صارم:</strong> <code>ReviewService.CanViewGrowth</code> بيسمح للمطوّر يشوف ويولّد الـ brief بتاعه هو بس، والـ Owner والـ TeamLead (<code>canManage</code>) يشوفوا briefs الفريق كله ويختاروا أي مطوّر. المطوّر بيشوف رسالة "Private to you — teammates can't see your growth brief." وتاب <strong>Setup</strong> للـ Owner والـ TeamLead بس.</div>
+
+  <!-- 4.2 -->
+  <h3 id="mod-webhook">4.2 GitHub Webhook &amp; <code>#prs</code> Threads</h3>
+  <ol class="flow">
+    <li>GitHub بيبعت <code>POST /api/webhooks/github</code> (<code>GitHubWebhookHandler.Path</code>)، والـ endpoint معمول <code>AllowAnonymous</code> و<code>DisableAntiforgery</code> لأن GitHub مش بيسجّل دخول، والحماية عن طريق التوقيع.</li>
+    <li>لو الطلب أكبر من 5 MB بيرجع <code>413</code>. ولو <strong>Webhook Secret</strong> محفوظ في Setup، <code>GitHubWebhookHandler.VerifySignature</code> بيقارن <code>X-Hub-Signature-256</code> بـ HMAC-SHA256 على الـ body الخام بمقارنة constant-time (<code>CryptographicOperations.FixedTimeEquals</code>)، ولو التوقيع ناقص أو غلط بيرجع <code>401</code>.</li>
+    <li>حدث <code>ping</code> بيرجع <code>200</code>، وأي حدث غير <code>pull_request</code> بيتجاهل. ولو الـ repo مش من الـ Tracked Repositories النشطة بيرجع <code>ignored</code>.</li>
+    <li>الـ PR بيتعمل له upsert (<code>GitHubPrService.UpsertFromWebhookAsync</code>)، وبعدين السيرفر بيرد على GitHub فوراً <strong><code>202 Accepted</code></strong> ويكمل الشغل في الخلفية (<code>Task.Run</code>) ورا <code>SemaphoreSlim</code> عشان نفس الـ PR ميتنشرش مرتين في <code>#prs</code>.</li>
+    <li><strong>رسالة رئيسية واحدة لكل PR:</strong> مع <code>opened</code> / <code>reopened</code> / <code>ready_for_review</code> (لو مش draft)، <code>ReviewService.AnnouncePullRequestAsync</code> بينشر في قناة <code>#prs</code> (<code>ChatKeys.Prs = "channel:prs"</code>) رسالة فيها التيم والـ repo والعنوان ووصف مختصر من الـ AI وحجم الـ diff والـ Complexity والـ Reviewer ولينكات GitHub و<code>/reviews?pr={id}</code> (بلينك كامل لو الطلب جاي من رابط الـ Tunnel). وبيحفظ id الرسالة في <code>PullRequestRecord.AnnouncementMessageId</code>، والـ thread بتاعها بيبقى غرفة نقاش الـ PR.</li>
+    <li>لينك الـ thread: <code>/chat?channel=prs&amp;thread=&lt;guid&gt;</code>، وزرار <strong>Open discussion thread</strong> في الـ drawer بيفتحه (أو <strong>Post to #prs</strong> لو لسه متنشرش).</li>
+    <li>الـ Reviewer (الـ Default Reviewer بتاع المؤلف) بيتعيّن وبيوصله <strong>DM</strong> فيه لينك النقاش ولينك المراجعة.</li>
+    <li><strong>تحديثات الـ thread:</strong> <code>synchronize</code> (commits جديدة) بيعيد تشغيل الـ AI review ويكتب رد "New commits pushed"، ولو الحالة كانت Changes Requested بترجع Needs Review. و<code>closed</code> بيكتب "PR merged" أو "PR closed without merging"، و<code>reopened</code> بيكتب "PR reopened". الردود دي عن طريق <code>ReviewService.PostThreadReplyAsync</code>.</li>
+    <li>قرارات المراجعة البشرية بتتنشر كمان في نفس الـ thread، ولو الـ PR اتعمل له Approve بيتبعت طلب تلقائي لـ Staging QA (<code>EnqueueAuto(..., PrApproved)</code>)، ولو اتعمل له merge على GitHub بيتبعت <code>PrMerged</code>.</li>
+  </ol>
+  <div class="note">لو الـ Webhook Secret مش محفوظ، الـ handler بيقبل الطلب من غير تحقق من التوقيع. عشان كده لازم تحفظ Secret في <strong>Reviews → Setup</strong> وتحط نفس القيمة في إعدادات الـ webhook على GitHub.</div>
+
+  <!-- 4.3 -->
+  <h3 id="mod-qa">4.3 Hybrid Staging QA Runner (Option B — Playwright + AI)</h3>
+  <p>بعد ما الـ PR يتقبل أو يتدمج، النظام بيختبر وظيفة التاسك على <strong>Staging</strong> فعلياً: الـ Happy Path وكمان الـ edge cases اللي بتظهر في الـ production زي الدوسة مرتين على زرار، والنت البطيء، والـ race conditions.</p>
+
+  <h4>ليه التكلفة قليلة</h4>
+  <ul>
+    <li><strong>مكالمة AI واحدة</strong> لموديل قوي بتكتب ملف تست حقيقي <code>tests/pr.spec.js</code> (<code>@playwright/test</code>) من عنوان ووصف الـ PR والـ diff (لحد 40,000 حرف).</li>
+    <li><strong>التنفيذ محلي ومجاني</strong> بـ Playwright headless Chromium على سيرفر المكتب: <code>npx --no-install playwright test tests/pr.spec.js --config=playwright.config.mjs --reporter=json</code>، بحد أقصى 90 ثانية للعملية و30 ثانية لكل تست.</li>
+    <li>لو كله نجح، التقرير سطر واحد <code>✅ Staging QA Passed</code> من غير أي مكالمة AI إضافية. مكالمة AI تانية خفيفة بتحصل بس لو فيه تست وقع (شرح السبب)، أو لو السكريبت وقع بسبب selector.</li>
+    <li>التشغيل التلقائي بيتخطى الـ PRs اللي كلها docs أو styles أو صور أو lockfiles (<code>IsTrivialPath</code>) وبيسجلها <code>Skipped</code>.</li>
+  </ul>
+
+  <h4>الإعداد (مرة واحدة) في Reviews → Setup → Staging QA (Playwright)</h4>
+  <ul>
+    <li><strong>Staging Base URL</strong> (لازم <code>http</code> أو <code>https</code>)، و<strong>Login Path</strong> (الافتراضي <code>/login</code>).</li>
+    <li>حساب تست للـ Staging (إيميل وكلمة سر) — لو موجودين، <code>login-bootstrap.mjs</code> بيدخل مرة ويحفظ الجلسة في <code>storageState.json</code> والتستات بتفتح وهي مسجّلة.</li>
+    <li><strong>Shopify Webhook Secret</strong> (اختياري) — بيتبعت للتست كمتغير بيئة <code>STAGING_SHOPIFY_SECRET</code> بس.</li>
+    <li>اختيار <strong>Auto-run Staging QA when PR is merged</strong> (مفعّل افتراضياً) و<strong>Auto-run Staging QA when PR is approved</strong>.</li>
+    <li>مؤشر حالة Playwright (<code>Playwright Ready</code> أو <code>Install required</code>) مع أمر التثبيت لو مش متسطّب.</li>
+  </ul>
+
+  <h4>مسار التنفيذ</h4>
+  <ol class="flow">
+    <li><strong>Trigger:</strong> زرار <strong>Run Staging QA</strong> في الـ drawer (للـ Owner أو TeamLead أو الـ reviewer المتعيّن بس — <code>CanTriggerAsync</code>)، أو تلقائياً عند Approve أو Merge.</li>
+    <li><code>StagingQaQueue</code> (BackgroundService بـ <code>Channel</code> وبينفّذ job واحد في المرة) بيعمل صف لسجل <code>StagingQaRun</code> بحالة <code>Queued</code>، وعند بدء السيرفر بيرجّع أي runs كانت <code>Queued</code> أو <code>Running</code>.</li>
+    <li><code>StagingQaService.ExecuteRunAsync</code> بيتأكد إن Playwright متسطّب، ويجيب ملفات الـ PR، ويولّد الـ spec بالـ AI (أو <strong>fallback spec</strong> ثابت لو مفيش AI أو التوليد فشل: تحميل الصفحة من غير 5xx أو console errors، وصفحة الـ login، ودوسة مزدوجة على الزرار الأساسي).</li>
+    <li><strong>Guardrail ثابت</strong> (<code>ValidateGeneratedSpec</code>) قبل أي تشغيل: لازم الملف يستورد <code>@playwright/test</code> ويحتوي <code>test(</code>، وممنوع <code>fs</code> و<code>child_process</code> و<code>os</code> و<code>net</code> و<code>eval(</code> و<code>new Function</code> و<code>execSync</code> و<code>spawnSync</code> و<code>file://</code>، وممنوع <code>process.env</code> <strong>ما عدا</strong> <code>process.env.STAGING_SHOPIFY_SECRET</code>، وممنوع أي URL على host غير الـ Staging host. لو الـ spec اترفض بيتستخدم الـ fallback spec.</li>
+    <li>فولدر تشغيل لكل run: <code>%LocalAppData%\AllInOne\playwright-qa\{runId}</code> (أو <code>/tmp/allinone-playwright-qa</code> على غير Windows)، و<code>node_modules</code> مشترك.</li>
+    <li>Playwright بيطلع <code>report.json</code>، و<code>ParseReport</code> بيحسب عدد التستات والناجح والواقع وأسماء التستات الواقعة والأخطاء والـ screenshots (بتتاخد عند الفشل بس <code>screenshot: 'only-on-failure'</code>).</li>
+    <li><strong>1 Auto-Retry:</strong> لو الفشل بسبب selector (<code>waiting for locator</code>، <code>strict mode violation</code>، <code>SyntaxError</code>) والـ AI متاح، بيتبعت السكريبت والخطأ للـ AI يصلّحه مرة واحدة بس، ويعدّي على نفس الـ Guardrail، ويتعاد التشغيل (<code>RetryCount = 1</code>).</li>
+    <li>الحالة النهائية: <code>Passed</code>، <code>Failed</code>، <code>Error</code> (مثلاً Playwright مش متسطّب أو عدّى 90 ثانية)، أو <code>Skipped</code>.</li>
+  </ol>
+
+  <h4>السيناريوهات اللي الـ AI مطلوب منه يغطيها في الـ spec</h4>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>السيناريو</th><th>إزاي بيتختبر</th></tr></thead>
+    <tbody>
+      <tr><td>Happy Path</td><td>الصفحة المتأثرة بتفتح، ومفيش console errors ولا responses بـ 5xx.</td></tr>
+      <tr><td>Double-Click / Idempotency</td><td><code>Promise.all([btn.click(), btn.click()])</code> على أزرار زي Generate / Save / Submit، والتأكد إن مفيش POST متكرر ولا 500.</td></tr>
+      <tr><td>Slow Network / Race Condition</td><td><code>page.route()</code> بيأخّر أول response للـ API حوالي 2000ms وفي نفس الوقت بيتنفذ action تاني، والتأكد إن الداتا القديمة مش بتكتب فوق الأحدث.</td></tr>
+      <tr><td>Backend API edge cases</td><td>طلبات مباشرة بـ <code>request</code> fixture: validation، unauthorized، ومدخلات malformed.</td></tr>
+      <tr><td>Shopify Webhooks (لو الـ secret متظبط)</td><td>إرسال webhook موقّع بـ <code>X-Shopify-Hmac-Sha256</code> مرتين والتأكد إن المعالجة idempotent، وبعدين توقيع غلط والتأكد إنه بيترفض بـ <code>401</code>. التوقيع بيتحسب بـ <code>crypto.createHmac('sha256', process.env.STAGING_SHOPIFY_SECRET)</code>.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="note info">ملاحظة من الكود: الـ spec بيتولّد من بيانات الـ PR والـ diff بس؛ مفيش Accessibility Snapshot للصفحة بيتبعت للـ AI حالياً، فالـ prompt بيطلب استخدام role وlabel locators، والـ Auto-Retry بيعالج أخطاء الـ selectors.</div>
+
+  <h4>التقرير</h4>
+  <ul>
+    <li><code>ReportAsync</code> بيتأكد إن للـ PR رسالة في <code>#prs</code> (ولو مفيش بينشرها)، وبعدين يكتب رد في الـ thread: نجاح، أو فشل مع ملخص من الـ AI (3–5 سطور) أو ملخص منظّم بديل ولينكات الـ screenshots، أو إن التشغيل مقدرش يخلص.</li>
+    <li>الـ screenshots بتتنسخ لـ <code>wwwroot/qa-screenshots/{runId}/</code> وبتتعرض من <code>GET /qa-screenshots/{runId}/{fileName}</code> للمستخدمين المسجّلين بس (<code>RequireAuthorization</code>)، مع تحقق إن <code>runId</code> بصيغة Guid وإن الملف <code>.png</code>.</li>
+    <li>في الـ drawer: حالة آخر run، وعدد الناجح من الإجمالي، وRetry count، ووقت التشغيل، ومين شغّله، والملخص، والـ screenshots، وقسم قابل للفتح <strong>View generated Playwright test (.spec.js)</strong> يعرض الكود اللي اتولّد عشان تحتفظ بيه كـ regression test دايم.</li>
+  </ul>
+
+  <!-- 4.4 -->
+  <h3 id="mod-ui">4.4 تحسينات الواجهة (UI/UX Polish)</h3>
+  <div class="grid cols-3">
+    <div class="card">
+      <h4><code>ReconnectModal</code> بشكل premium</h4>
+      <p>شاشة إعادة الاتصال الافتراضية اتبدلت بكارت زجاجي غامق (dark glassmorphism) فيه حلقة gradient متحركة ونقطة core بتنبض، ومن غير نصوص طويلة: <code>Reconnecting…</code> أثناء المحاولة، و<code>Connection lost</code> مع زرار <code>Reconnect</code>، أو <code>Session paused</code> مع زرار <code>Resume</code>.</p>
+    </div>
+    <div class="card">
+      <h4>إيموجيز Apple / Slack</h4>
+      <p><code>SlackText.EmojiImgUrl</code> بيحوّل كل إيموجي لصورة PNG بستايل Apple من <code>emoji-datasource-apple</code>، وبتتعرض في <code>EmojiPicker</code>، وجوه نص الرسايل (<code>SlackText.Render</code>)، وفي الـ reactions والتفاعلات السريعة في <code>Chat</code>. لو الصورة مقدرتش تتحمّل بيرجع الإيموجي النصي (<code>onerror</code>). واتشال البوردر المزدوج من بحث الإيموجي والـ horizontal scrollbar.</p>
+    </div>
+    <div class="card">
+      <h4>Dropdowns بستايل Slack في <code>/reviews</code></h4>
+      <p>فلاتر الـ repo والحالة في PR Queue بقت dropdowns مخصصة (<code>rv-dd</code>، <code>rv-dd-btn</code>، <code>rv-dd-menu</code>) بعلامة صح جنب الاختيار، وفلاتر التيم رجعت لشكلها الأصلي (pills).</p>
+    </div>
+  </div>
+</section>
+
 <!-- ===================== 4. PROJECTS ===================== -->
 <section class="block" id="projects">
-  <h2><span class="dot"></span> 4. مشاريع الـ Solution (Solution Projects &amp; Layers)</h2>
+  <h2><span class="dot"></span> 5. مشاريع الـ Solution (Solution Projects &amp; Layers)</h2>
   <p class="lead">الـ solution <code>AllInOne.slnx</code> فيه 5 مشاريع تحت فولدر <code>/src/</code>.</p>
 
   <div class="grid cols-2">
@@ -585,6 +907,8 @@
       <ul>
         <li>المهام: <code>Project</code>، <code>WorkTask</code>، <code>TaskComment</code>، <code>TaskActivity</code>، <code>TaskAttachment</code>، <code>WorkTaskStatus</code>، <code>WorkTaskPriority</code></li>
         <li>الشات: <code>ChatMessage</code>، <code>ChatAttachment</code>، <code>ChatReaction</code>، <code>ChatStar</code>، <code>ChatPin</code>، <code>ChatReadState</code></li>
+        <li>المراجعات: <code>ReviewSettings</code>، <code>ReviewRepository</code>، <code>PullRequestRecord</code>، <code>PullRequestReviewAction</code>، <code>AiPrReviewResult</code>، <code>DeveloperGrowthBrief</code>، و<code>Entities/StagingQaRun.cs</code></li>
+        <li>ثوابت: <code>ReviewAiProviders</code>، <code>DevTeams</code>، <code>PrStates</code>، <code>PrComplexity</code>، <code>PrReviewStatus</code>، <code>ReviewDecisions</code>، <code>StagingQaStatuses</code>، <code>StagingQaTriggers</code></li>
         <li><code>AppRoles</code> (الأدوار)، <code>ProductInfo</code> (الاسم <code>Expertex</code> والوصف <code>Team workspace</code>)</li>
       </ul>
     </div>
@@ -593,7 +917,7 @@
       <p>العقود (interfaces) والـ DTOs اللي الواجهة بتستخدمها.</p>
       <ul>
         <li><code>Chat/IChatService.cs</code>: قراءة وإرسال الرسايل، threads، unreads، reactions، pins، stars، تعديل ومسح</li>
-        <li><code>Chat/ChatModels.cs</code>: <code>ChatMessageDto</code>، <code>ChatThreadDto</code>، <code>ChatAttachmentDto</code>، <code>ChatMediaUpload</code>، <code>ChatKeys</code></li>
+        <li><code>Chat/ChatModels.cs</code>: <code>ChatMessageDto</code>، <code>ChatThreadDto</code>، <code>ChatAttachmentDto</code>، <code>ChatMediaUpload</code>، <code>ChatKeys</code> (ومنه <code>ChatKeys.Prs = "channel:prs"</code>)</li>
         <li><code>Tasks/ITaskService.cs</code> و<code>Tasks/TaskModels.cs</code>: <code>TaskCardDto</code>، <code>TaskDetailDto</code>، <code>ProjectDto</code>، <code>PersonDto</code>، <code>TaskBoardFilter</code>، <code>TaskUpsertModel</code></li>
         <li><code>DependencyInjection.cs</code>: <code>AddApplication()</code> فاضية حالياً</li>
       </ul>
@@ -613,7 +937,8 @@
         <li><code>Program.cs</code>: إعداد Blazor وIdentity وEF Core وتسجيل الـ services والـ endpoints</li>
         <li><code>Data/</code>: <code>ApplicationDbContext</code>، <code>ApplicationUser</code>، <code>IdentitySeed</code>، <code>Migrations/</code></li>
         <li><code>Services/</code>: <code>ChatService</code>، <code>TaskService</code>، <code>ChatBroadcaster</code>، <code>UnreadTracker</code>، <code>PresenceTracker</code>، <code>TaskBoardNotifier</code>، <code>MediaCompressor</code>، <code>SlackText</code>، <code>ConversationDirectory</code></li>
-        <li><code>Components/</code>: <code>App</code>، <code>Routes</code>، <code>Layout/</code>، <code>Pages/</code>، <code>Shared/</code>، <code>Account/</code></li>
+        <li><code>Services/</code> للمراجعات والـ QA: <code>GitHubPrService</code>، <code>AiCodeReviewService</code>، <code>ReviewService</code>، <code>ReviewModels</code> (وفيه <code>ReviewNotifier</code>)، <code>GitHubWebhookHandler</code>، <code>StagingQaQueue</code>، <code>StagingQaService</code></li>
+        <li><code>Components/</code>: <code>App</code>، <code>Routes</code>، <code>Layout/</code> (ومنه <code>ReconnectModal</code>)، <code>Pages/</code> (ومنه <code>Reviews</code> و<code>Admin</code>)، <code>Shared/</code> (ومنه <code>EmojiPicker</code>)، <code>Account/</code></li>
         <li><code>wwwroot/</code>: <code>slack.css</code>، <code>workspace.css</code>، <code>app.css</code>، <code>brand/</code>، <code>fonts/</code></li>
       </ul>
     </div>
@@ -631,6 +956,8 @@
       <h4>ملفات على مستوى الـ repository</h4>
       <ul>
         <li><code>README.md</code>: وصف المراحل الأولى ومتطلبات التشغيل والنشر</li>
+        <li><code>docs/architecture.html</code>: الملف ده — توثيق المعمارية</li>
+        <li><code>docs/pr-review-flow.html</code>: شرح مسار مراجعة الـ PRs</li>
         <li><code>scripts/install-service.ps1</code>: تثبيت السيرفر كـ Windows Service</li>
         <li><code>.gitignore</code>: بيتجاهل <code>bin/</code>، <code>obj/</code>، <code>publish/</code>، <code>App_Data/</code> وغيرها</li>
       </ul>
@@ -640,8 +967,8 @@
 
 <!-- ===================== 5. COMPONENTS ===================== -->
 <section class="block" id="components">
-  <h2><span class="dot"></span> 5. كل الـ Components والصفحات (UI Components &amp; Pages Reference)</h2>
-  <p class="lead">دوّر بالاسم أو المسار أو الوظيفة، أو فلتر حسب المجموعة.</p>
+  <h2><span class="dot"></span> 6. كل الـ Components والصفحات والـ Entities (UI Components, Pages &amp; Entities Reference)</h2>
+  <p class="lead">دوّر بالاسم أو المسار أو الوظيفة، أو فلتر حسب المجموعة. الكروت بتشمل صفحات وcomponents الواجهة، وكمان entities وservices وحدة المراجعات والـ Staging QA.</p>
 
   <div class="toolbar">
     <input type="search" id="compSearch" placeholder="ابحث مثلاً: Chat، Tasks، Icon، Login، WebView2..." aria-label="بحث في الـ Components" />
@@ -649,6 +976,7 @@
     <button type="button" class="chip" data-filter="shell">Shell &amp; Shared UI</button>
     <button type="button" class="chip" data-filter="chat">Chat &amp; Communication</button>
     <button type="button" class="chip" data-filter="tasks">Tasks &amp; Workspace</button>
+    <button type="button" class="chip" data-filter="reviews">Code Reviews &amp; Staging QA</button>
     <button type="button" class="chip" data-filter="auth">Auth &amp; Account</button>
     <button type="button" class="chip" data-filter="desktop">Desktop Shell</button>
     <span class="count-label" id="compCount"></span>
@@ -680,7 +1008,12 @@
     <article class="comp" data-cat="shell">
       <header><h4><code>ReconnectModal</code></h4><span class="cat" data-c="shell">Shell &amp; Shared UI</span></header>
       <span class="path"><code>src/AllInOne.Web/Components/Layout/ReconnectModal.razor</code> (+ <code>.css</code>، <code>.js</code>)</span>
-      <p>نافذة إعادة الاتصال الافتراضية بتاعة Blazor لما الاتصال بين المتصفح والسيرفر يقع.</p>
+      <p>نافذة إعادة الاتصال لما دائرة Blazor بين المتصفح والسيرفر تقع، بتصميم <strong>dark glassmorphic</strong> minimal: حلقة gradient متحركة (بنفسجي → أزرق → أخضر) ونقطة core بتنبض.</p>
+      <ul>
+        <li>أثناء إعادة المحاولة: <code>Reconnecting…</code> بس، من غير نصوص طويلة.</li>
+        <li>لو الاتصال ضاع خالص: <code>Connection lost</code> مع زرار <code>Reconnect</code>.</li>
+        <li>لو الجلسة اتوقفت: <code>Session paused</code> مع زرار <code>Resume</code>.</li>
+      </ul>
     </article>
 
     <article class="comp" data-cat="shell">
@@ -692,7 +1025,8 @@
     <article class="comp" data-cat="shell">
       <header><h4><code>EmojiPicker</code></h4><span class="cat" data-c="shell">Shell &amp; Shared UI</span></header>
       <span class="path"><code>src/AllInOne.Web/Components/Shared/EmojiPicker.razor</code></span>
-      <p>Popover لاختيار الإيموجي: بحث، وتبويبات للفئات، و"Frequently used"، ومعاينة للاسم زي <code>:wave:</code> تحت. بيتستخدم في الـ composer وفي التفاعلات.</p>
+      <p>Popover لاختيار الإيموجي: بحث "Search all emoji"، وتبويبات للفئات، و"Frequently used"، ومعاينة للاسم زي <code>:wave:</code> تحت. بيتستخدم في الـ composer وفي التفاعلات.</p>
+      <p>كل الإيموجيز بتتعرض كصور <strong>Apple/Slack</strong> عن طريق <code>SlackText.EmojiImgUrl</code> بدل إيموجيز ويندوز الافتراضية، ولو الصورة مقدرتش تتحمّل بيرجع الإيموجي النصي. البحث من غير بوردر مزدوج، ومفيش horizontal scrollbar.</p>
     </article>
 
     <article class="comp" data-cat="shell">
@@ -737,7 +1071,7 @@
     <article class="comp" data-cat="chat">
       <header><h4><code>Chat</code> — <code>/chat</code></h4><span class="cat" data-c="chat">Chat &amp; Communication</span></header>
       <span class="path"><code>src/AllInOne.Web/Components/Pages/Chat.razor</code></span>
-      <p>صفحة المحادثة (قناة أو DM). بتاخد query parameters: <code>channel</code>، <code>dm</code>، <code>thread</code>.</p>
+      <p>صفحة المحادثة (قناة أو DM). بتاخد query parameters: <code>channel</code>، <code>dm</code>، <code>thread</code>. قناة <code>#prs</code> (<code>channel=prs</code>) بتعرض رسالة لكل PR، ولينك <code>/chat?channel=prs&amp;thread=&lt;guid&gt;</code> بيفتح thread النقاش بتاع الـ PR. الإيموجيز جوه الرسايل وفي الـ reactions بتتعرض بصور Apple/Slack.</p>
       <ul>
         <li>Header فيه اسم المحادثة، ونجمة Star، والأعضاء، وبحث جوه المحادثة، وزرار Tasks في الـ DM.</li>
         <li>تبويبات: Messages، Files، Pins.</li>
@@ -776,7 +1110,7 @@
     <article class="comp" data-cat="chat">
       <header><h4><code>Home</code> — <code>/</code></h4><span class="cat" data-c="chat">Chat &amp; Communication</span></header>
       <span class="path"><code>src/AllInOne.Web/Components/Pages/Home.razor</code></span>
-      <p>لوحة البداية: تحية للمستخدم، وأزرار لفتح <code>#general</code> و"My tasks"، وكروت أرقام (مهامي المفتوحة، المتأخرة، المستنية مراجعة، الزملاء المتصلين)، وأقسام Team workload وOverdue وMy tasks، وكارت Code review فاضي لحد ما الميزة تتنفذ.</p>
+      <p>لوحة البداية: تحية للمستخدم، وأزرار لفتح <code>#general</code> و"My tasks"، وكروت أرقام (مهامي المفتوحة، المتأخرة، المستنية مراجعة، الزملاء المتصلين)، وأقسام Team workload وOverdue وMy tasks، وكارت <strong>Code review</strong> بيعرض عدد الـ PRs اللي محتاجة مراجعة وكام واحد منهم متعيّن عليك وأعلى الـ PRs بلينكات <code>reviews?pr={id}</code> (من <code>ReviewService.GetHomeSummaryAsync</code>).</p>
     </article>
 
     <!-- Tasks & workspace -->
@@ -794,21 +1128,113 @@
     </article>
 
     <article class="comp" data-cat="tasks">
-      <header><h4><code>Reviews</code> — <code>/reviews</code></h4><span class="cat" data-c="tasks">Tasks &amp; Workspace</span></header>
-      <span class="path"><code>src/AllInOne.Web/Components/Pages/Reviews.razor</code></span>
-      <p><span class="pill soon">Placeholder</span> صفحة فاضية مكتوب فيها "Code review comes later" وإن GitHub pull requests وAI review هيتضافوا بعدين.</p>
-    </article>
-
-    <article class="comp" data-cat="tasks">
       <header><h4><code>Admin</code> — <code>/admin</code></h4><span class="cat" data-c="tasks">Tasks &amp; Workspace</span></header>
       <span class="path"><code>src/AllInOne.Web/Components/Pages/Admin.razor</code></span>
-      <p>للـ <code>Owner</code> بس (<code>[Authorize(Roles = AppRoles.Owner)]</code>). إنشاء حساب جديد (الاسم، الإيميل، كلمة السر 8 حروف على الأقل، والدور) وعرض جدول الفريق بأدوارهم.</p>
+      <p>للـ <code>Owner</code> بس (<code>[Authorize(Roles = AppRoles.Owner)]</code>). إنشاء حساب جديد (الاسم، الإيميل، كلمة السر 8 حروف على الأقل، والدور، و<strong>Dev team</strong>، و<strong>GitHub username</strong>، و<strong>Default reviewer</strong>) وعرض جدول الفريق بأدوارهم، مع تعديل التيم وGitHub username والـ Default Reviewer لكل مستخدم مباشرة من الجدول، عشان الـ PRs تظهر في Code Reviews وتروح للـ reviewer الصح.</p>
     </article>
 
     <article class="comp" data-cat="tasks">
       <header><h4><code>Error</code> و<code>NotFound</code></h4><span class="cat" data-c="tasks">Tasks &amp; Workspace</span></header>
       <span class="path"><code>src/AllInOne.Web/Components/Pages/Error.razor</code> · <code>NotFound.razor</code></span>
       <p>صفحات الأخطاء: <code>/Error</code> للأخطاء غير المتوقعة، و<code>/not-found</code> للصفحات غير الموجودة.</p>
+    </article>
+
+    <!-- Code Reviews & Staging QA -->
+    <article class="comp" data-cat="reviews">
+      <header><h4><code>Reviews</code> — <code>/reviews</code></h4><span class="cat" data-c="reviews">Code Reviews &amp; Staging QA</span></header>
+      <span class="path"><code>src/AllInOne.Web/Components/Pages/Reviews.razor</code></span>
+      <p>صفحة Code Reviews &amp; Developer Growth (<code>[Authorize]</code>). Query parameters: <code>tab</code> (<code>growth</code> / <code>setup</code>) و<code>pr</code>.</p>
+      <ul>
+        <li><strong>PR Queue:</strong> فلاتر التيم <code>All / Backend / Frontend</code>، بحث، dropdowns مخصصة بستايل Slack (<code>rv-dd</code>) للـ repo والحالة، Open only، وزرار <strong>Sync GitHub</strong>.</li>
+        <li><strong>Growth &amp; Coaching:</strong> اختيار المطوّر والشهر، Learning Curve من 4 رسومات SVG، Strengths، Recurring Patterns، Resolved Since Last Month، Tech Breadth، TeamLead Coaching Plan، وNext Month Study Plan. المطوّر يشوف الـ brief بتاعه بس.</li>
+        <li><strong>Setup</strong> (Owner / TeamLead): GitHub token، AI Provider والموديل (presets: <code>gpt-4.1-mini</code>، <code>gpt-4.1</code>، <code>gemini-2.5-flash</code>، <code>gemini-2.5-pro</code>)، AI API key، Payload URL والـ Webhook Secret، إعدادات Staging QA وحالة Playwright، والـ Tracked Repositories.</li>
+        <li><strong>PR drawer:</strong> Open discussion thread / Post to #prs، GitHub، Assigned reviewer، AI First-Pass Review وأسئلة الفهم، Staging QA (الحالة، Run Staging QA، screenshots، عرض <code>.spec.js</code>)، Load Diff، وHuman Review (Approve / Request Changes / Comment) مع timeline.</li>
+        <li>بيتحدّث لحظياً من <code>ReviewNotifier.Changed</code>.</li>
+      </ul>
+    </article>
+
+    <article class="comp" data-cat="reviews">
+      <header><h4><code>ReviewSettings</code></h4><span class="cat" data-c="reviews">Code Reviews &amp; Staging QA</span></header>
+      <span class="path"><code>src/AllInOne.Domain/ReviewSettings.cs</code></span>
+      <p>إعدادات singleton (<code>Id = 1</code>) لجدول <code>ReviewSettings</code>: <code>GitHubToken</code>، <code>AiProvider</code> (<code>OpenAI</code> / <code>Gemini</code>)، <code>AiModel</code>، <code>AiApiKey</code>، <code>WebhookSecret</code>، وإعدادات Staging: <code>StagingBaseUrl</code>، <code>StagingLoginPath</code>، <code>StagingTestEmail</code>، <code>StagingTestPassword</code>، <code>StagingShopifyWebhookSecret</code>، <code>StagingQaAutoOnMerge</code>، <code>StagingQaAutoOnApprove</code>. نفس الملف فيه <code>ReviewAiProviders</code> و<code>DevTeams</code>.</p>
+    </article>
+
+    <article class="comp" data-cat="reviews">
+      <header><h4><code>ReviewRepository</code></h4><span class="cat" data-c="reviews">Code Reviews &amp; Staging QA</span></header>
+      <span class="path"><code>src/AllInOne.Domain/ReviewRepository.cs</code></span>
+      <p>repo على GitHub متتبّع في موديول المراجعات: <code>Owner</code>، <code>Name</code>، <code>Team</code>، <code>DefaultBranch</code>، <code>ReviewGuidelines</code> (بتتبعت للـ AI)، <code>IsActive</code>، <code>LastSyncedAtUtc</code>، و<code>FullName</code>.</p>
+    </article>
+
+    <article class="comp" data-cat="reviews">
+      <header><h4><code>PullRequestRecord</code></h4><span class="cat" data-c="reviews">Code Reviews &amp; Staging QA</span></header>
+      <span class="path"><code>src/AllInOne.Domain/PullRequestRecord.cs</code> · جدول <code>PullRequests</code></span>
+      <p>PR متزامن من GitHub مع حالة المراجعة الداخلية: <code>PrNumber</code>، <code>Title</code>، <code>HtmlUrl</code>، <code>State</code> (<code>Open</code> / <code>Merged</code> / <code>Closed</code>)، <code>AuthorGitHubLogin</code>، <code>AuthorUserId</code>، <code>AssignedReviewerId</code>، <code>Additions</code> / <code>Deletions</code> / <code>ChangedFilesCount</code>، <code>HeadSha</code>، <code>ComplexityTag</code>، <code>ReviewStatus</code> (<code>NeedsReview</code> / <code>ChangesRequested</code> / <code>Approved</code>)، و<code>AnnouncementMessageId</code> (رسالة الـ PR الرئيسية في <code>#prs</code>).</p>
+    </article>
+
+    <article class="comp" data-cat="reviews">
+      <header><h4><code>PullRequestReviewAction</code></h4><span class="cat" data-c="reviews">Code Reviews &amp; Staging QA</span></header>
+      <span class="path"><code>src/AllInOne.Domain/PullRequestReviewAction.cs</code></span>
+      <p>قرار مراجعة بشري تقني من غير أي درجة: <code>PullRequestId</code>، <code>ReviewerUserId</code>، <code>Decision</code> (<code>Approved</code> / <code>ChangesRequested</code> / <code>Commented</code> من <code>ReviewDecisions</code>)، <code>Comment</code>، <code>CreatedAtUtc</code>.</p>
+    </article>
+
+    <article class="comp" data-cat="reviews">
+      <header><h4><code>AiPrReviewResult</code></h4><span class="cat" data-c="reviews">Code Reviews &amp; Staging QA</span></header>
+      <span class="path"><code>src/AllInOne.Domain/AiPrReviewResult.cs</code></span>
+      <p>نتيجة الـ AI first-pass review لـ head commit معيّن: <code>HeadSha</code>، <code>Provider</code>، <code>Model</code>، <code>Summary</code>، <code>FindingsJson</code>، <code>ComplexityTag</code>، <code>QuestionsForAuthorJson</code> (سؤالين)، <code>TopicsJson</code>، وعدّادات <code>CriticalCount</code> / <code>WarningCount</code> / <code>SuggestionCount</code>.</p>
+    </article>
+
+    <article class="comp" data-cat="reviews">
+      <header><h4><code>DeveloperGrowthBrief</code></h4><span class="cat" data-c="reviews">Code Reviews &amp; Staging QA</span></header>
+      <span class="path"><code>src/AllInOne.Domain/DeveloperGrowthBrief.cs</code></span>
+      <p>الـ Monthly Impact &amp; Growth Brief لمطوّر في شهر (<code>UserId</code>، <code>PeriodKey</code>، <code>PeriodLabel</code>) من غير درجة رقمية: مقاييس (<code>ShippedPrCount</code>، <code>ComplexPrCount</code>، <code>CompletedTaskCount</code>، <code>OnTimeTaskRate</code>، <code>AvgPrLines</code>، <code>ReviewsGivenCount</code>، <code>CriticalIssuesCount</code>، <code>WarningIssuesCount</code>)، وJSON لـ Strengths وRecurring Patterns وResolved وCoaching Actions وTopics، و<code>BreadthSummary</code>، و<code>NextMonthStudyPlanJson</code>، و<code>AiNarrative</code>.</p>
+    </article>
+
+    <article class="comp" data-cat="reviews">
+      <header><h4><code>StagingQaRun</code></h4><span class="cat" data-c="reviews">Code Reviews &amp; Staging QA</span></header>
+      <span class="path"><code>src/AllInOne.Domain/Entities/StagingQaRun.cs</code> · جدول <code>StagingQaRuns</code></span>
+      <p>تشغيل Staging QA واحد لـ PR: <code>Id</code> (Guid)، <code>PullRequestRecordId</code>، <code>Status</code> (<code>Queued</code> / <code>Running</code> / <code>Passed</code> / <code>Failed</code> / <code>Error</code> / <code>Skipped</code>)، <code>TriggeredBy</code> (<code>Manual</code> / <code>PrApproved</code> / <code>PrMerged</code>)، <code>StagingUrl</code>، <code>GeneratedSpecCode</code>، <code>TotalTests</code> / <code>PassedTests</code> / <code>FailedTests</code>، <code>RetryCount</code>، <code>AiSummaryMarkdown</code>، <code>RawReportJson</code>، <code>ScreenshotPathsJson</code>، <code>ErrorMessage</code>، وأوقات البدء والانتهاء.</p>
+    </article>
+
+    <article class="comp" data-cat="reviews">
+      <header><h4><code>GitHubPrService</code></h4><span class="cat" data-c="reviews">Code Reviews &amp; Staging QA</span></header>
+      <span class="path"><code>src/AllInOne.Web/Services/GitHubPrService.cs</code></span>
+      <p>التواصل مع GitHub REST API (<code>HttpClient</code> اسمه <code>github</code> على <code>https://api.github.com/</code>): <code>SyncRepositoryAsync</code> لمزامنة الـ PRs، و<code>UpsertFromWebhookAsync</code> لتحديث PR من الـ webhook، و<code>GetPullRequestFilesAsync</code> لجلب ملفات الـ diff، و<code>DefaultReviewersAsync</code> / <code>AssignDefaultReviewer</code>، و<code>EstimateComplexity</code> حسب حجم الـ diff وعدد الملفات.</p>
+    </article>
+
+    <article class="comp" data-cat="reviews">
+      <header><h4><code>AiCodeReviewService</code></h4><span class="cat" data-c="reviews">Code Reviews &amp; Staging QA</span></header>
+      <span class="path"><code>src/AllInOne.Web/Services/AiCodeReviewService.cs</code></span>
+      <p>مراجعة الـ PR بالـ AI عن طريق OpenAI أو Gemini (<code>HttpClient</code> اسمه <code>ai-review</code>)، مع تحليل heuristic محلي (<code>AnalyzeHeuristically</code>) بيتستخدم لو مفيش API key أو الطلب فشل. بيرجّع ملخص وFindings وComplexity وTopics وسؤالين فهم للمؤلف. وكمان <code>GenerateGrowthBriefAsync</code> و<code>BuildDeterministicInsights</code> لبناء الـ Growth Brief وخطة الدراسة.</p>
+    </article>
+
+    <article class="comp" data-cat="reviews">
+      <header><h4><code>ReviewService</code></h4><span class="cat" data-c="reviews">Code Reviews &amp; Staging QA</span></header>
+      <span class="path"><code>src/AllInOne.Web/Services/ReviewService.cs</code></span>
+      <p>منطق صفحة <code>/reviews</code>: قراءة وحفظ الإعدادات (مع إخفاء الأسرار وعرض preview بس)، إدارة الـ repos والمزامنة، قائمة الـ PRs وتفاصيلها والـ diff، تعيين الـ reviewer، تسجيل قرارات المراجعة وإشعار المؤلف، تشغيل الـ AI review، النشر في <code>#prs</code> (<code>AnnouncePullRequestAsync</code>) والردود في الـ thread (<code>PostThreadReplyAsync</code>)، الـ Default Reviewer، ملخص Home، والـ Growth Briefs مع <code>CanViewGrowth</code>.</p>
+    </article>
+
+    <article class="comp" data-cat="reviews">
+      <header><h4><code>GitHubWebhookHandler</code></h4><span class="cat" data-c="reviews">Code Reviews &amp; Staging QA</span></header>
+      <span class="path"><code>src/AllInOne.Web/Services/GitHubWebhookHandler.cs</code></span>
+      <p>بيستقبل <code>POST /api/webhooks/github</code>: بيتحقق من <code>X-Hub-Signature-256</code> بـ HMAC-SHA256، ويعمل upsert للـ PR، ويرد <code>202 Accepted</code>، ويكمل في الخلفية: نشر الـ PR في <code>#prs</code>، وتعيين الـ Default Reviewer وإرسال DM له، وتحديث الـ thread مع <code>synchronize</code> و<code>closed</code> و<code>reopened</code>، وتشغيل Staging QA عند الـ merge.</p>
+    </article>
+
+    <article class="comp" data-cat="reviews">
+      <header><h4><code>StagingQaService</code></h4><span class="cat" data-c="reviews">Code Reviews &amp; Staging QA</span></header>
+      <span class="path"><code>src/AllInOne.Web/Services/StagingQaService.cs</code></span>
+      <p>محرّك الـ Staging QA: فحص صلاحية التشغيل، واكتشاف Playwright (<code>DetectPlaywrightAsync</code>)، وإضافة الـ run للصف مع فلتر الـ PRs البسيطة، وتوليد <code>.spec.js</code> بالـ AI أو الـ fallback، والـ Guardrail (<code>ValidateGeneratedSpec</code>)، وتسجيل دخول Staging وحفظ <code>storageState.json</code>، وتشغيل <code>npx playwright test</code>، وقراءة <code>report.json</code>، وAuto-Retry واحد لأخطاء الـ selectors، ونسخ الـ screenshots، ونشر التقرير في thread الـ PR.</p>
+    </article>
+
+    <article class="comp" data-cat="reviews">
+      <header><h4><code>StagingQaQueue</code></h4><span class="cat" data-c="reviews">Code Reviews &amp; Staging QA</span></header>
+      <span class="path"><code>src/AllInOne.Web/Services/StagingQaQueue.cs</code></span>
+      <p><code>BackgroundService</code> singleton فيه <code>Channel</code> بينفّذ runs واحد ورا التاني، عشان الدوس اليدوي أو الـ webhooks ميستنوش Playwright. <code>Enqueue(runId)</code> للتشغيل اليدوي، و<code>EnqueueAuto(prId, triggeredBy)</code> للتشغيل عند Approve أو Merge. نفس الملف فيه <code>StagingQaRunView</code> و<code>PlaywrightEnvironmentStatus</code> و<code>StagingQaReport</code>.</p>
+    </article>
+
+    <article class="comp" data-cat="reviews">
+      <header><h4><code>ReviewNotifier</code> و<code>ReviewModels</code></h4><span class="cat" data-c="reviews">Code Reviews &amp; Staging QA</span></header>
+      <span class="path"><code>src/AllInOne.Web/Services/ReviewModels.cs</code></span>
+      <p><code>ReviewNotifier</code> (Singleton) حدث <code>Changed</code> بيحدّث صفحة <code>/reviews</code> وكارت Code review في Home لحظياً. والملف فيه كمان الـ view models زي <code>PrListItem</code>، <code>PrDetailView</code>، <code>AiFinding</code>، <code>GrowthBriefView</code>، <code>ReviewSettingsView</code>، و<code>ReviewPeriods</code> و<code>TechTopics</code>.</p>
     </article>
 
     <!-- Auth -->
@@ -868,7 +1294,7 @@
 
 <!-- ===================== 6. SERVICES ===================== -->
 <section class="block" id="services">
-  <h2><span class="dot"></span> 6. الـ Services والـ Real-time Flow (Services &amp; Data Flow)</h2>
+  <h2><span class="dot"></span> 7. الـ Services والـ Real-time Flow (Services &amp; Data Flow)</h2>
   <p class="lead">كل الـ services دي موجودة في <code>src/AllInOne.Web/Services/</code> ومتسجلة في <code>Program.cs</code>.</p>
 
   <div class="table-wrap">
@@ -883,7 +1309,15 @@
       <tr><td><code>TaskBoardNotifier</code></td><td>Singleton</td><td>حدث <code>Changed</code> بيتطلق لما المهام تتغير، و<code>MainLayout</code> بيعيد تحميل الـ Lists وعدّاداتها.</td></tr>
       <tr><td><code>MediaCompressor</code></td><td>Singleton</td><td>بيحدد نوع الملف (image / video / audio / file) ويضغط الصور لـ JPG (عرض أقصى 1600)، والفيديو لـ MP4 (H.264، عرض أقصى 1280)، والصوت لـ MP3 عن طريق <code>ffmpeg</code>. الملفات العادية بتتخزن زي ما هي.</td></tr>
       <tr><td><code>SlackText</code></td><td>static</td><td>تحويل نص الرسالة لـ HTML آمن: Markdown وmentions، وكمان <code>Slug</code> لأسماء القنوات، و<code>Initials</code> و<code>AvatarColor</code> للصور الرمزية، و<code>Plain</code> للنص المختصر.</td></tr>
-      <tr><td><code>ConversationDirectory</code></td><td>static</td><td>بيبني قائمة المحادثات اللي المستخدم يشوفها: <code>#general</code> + قناة لكل List + DM مع كل زميل. مستخدم في صفحات Dms وActivity وLater وThreads.</td></tr>
+      <tr><td><code>ConversationDirectory</code></td><td>static</td><td>بيبني قائمة المحادثات اللي المستخدم يشوفها: <code>#general</code> + <code>#prs</code> + قناة لكل List + DM مع كل زميل. مستخدم في صفحات Dms وActivity وLater وThreads.</td></tr>
+      <tr><td><code>SlackText.EmojiImgUrl</code></td><td>static</td><td>بيرجّع رابط صورة PNG بستايل Apple للإيموجي (بيدعم الإيموجي المركّب من أكتر من code point)، و<code>SlackText.Render</code> بيحوّل الإيموجي جوه نص الرسالة لصور.</td></tr>
+      <tr><td><code>GitHubPrService</code></td><td>Scoped</td><td>مزامنة الـ PRs من GitHub REST API، وupsert من الـ webhook، وجلب ملفات الـ diff، وتعيين الـ Default Reviewer، وتقدير الـ Complexity.</td></tr>
+      <tr><td><code>AiCodeReviewService</code></td><td>Scoped</td><td>AI first-pass review بـ OpenAI أو Gemini مع heuristic fallback، وبناء Growth Briefs وخطط الدراسة.</td></tr>
+      <tr><td><code>ReviewService</code></td><td>Scoped</td><td>إعدادات وrepos المراجعات، قرارات المراجعة، النشر في <code>#prs</code> وردود الـ threads، إشعارات DM، وصلاحيات الـ Growth Briefs.</td></tr>
+      <tr><td><code>ReviewNotifier</code></td><td>Singleton</td><td>حدث <code>Changed</code> بيحدّث <code>/reviews</code> وكارت Code review في Home لما الـ PRs أو نتائج الـ QA تتغير.</td></tr>
+      <tr><td><code>GitHubWebhookHandler</code></td><td>Scoped</td><td>استقبال <code>POST /api/webhooks/github</code>، والتحقق من HMAC-SHA256، والرد <code>202 Accepted</code>، والمعالجة في الخلفية.</td></tr>
+      <tr><td><code>StagingQaQueue</code></td><td>Singleton + Hosted Service</td><td>طابور خلفي بينفّذ Staging QA runs واحد ورا التاني، وبيرجّع الـ runs المعلّقة عند بدء السيرفر.</td></tr>
+      <tr><td><code>StagingQaService</code></td><td>Scoped</td><td>توليد <code>.spec.js</code> بالـ AI، والـ Guardrail، وتشغيل Playwright محلياً، والـ Auto-Retry، والتقرير والـ screenshots.</td></tr>
     </tbody>
   </table>
   </div>
@@ -915,15 +1349,32 @@
     <li><code>MainLayout</code> بيعيد تحميل الـ Lists، فعدّاد المهام المفتوحة جنب كل List في الـ sidebar يتحدّث فوراً من غير تنقل.</li>
   </ol>
   <div class="note">لوحة المهام نفسها بتتحدّث عند المستخدم اللي عمل التغيير. <code>TaskBoardNotifier</code> مستخدم حالياً لتحديث عدّادات الـ sidebar.</div>
+
+  <h3>مسار GitHub Webhook → <code>#prs</code></h3>
+  <ol class="flow">
+    <li>GitHub بيبعت حدث <code>pull_request</code> للرابط العام بتاع Cloudflare Tunnel، والـ tunnel بيوصّله لـ <code>POST /api/webhooks/github</code>.</li>
+    <li><code>GitHubWebhookHandler</code> بيتحقق من التوقيع، ويعمل upsert للـ PR، ويرد <code>202 Accepted</code>.</li>
+    <li>في الخلفية <code>ReviewService.AnnouncePullRequestAsync</code> بيشغّل الـ AI review لو مفيش ملخص، ويعيّن الـ Default Reviewer، وينشر رسالة الـ PR في <code>#prs</code> عن طريق <code>ChatService.SendAsync</code>.</li>
+    <li><code>ChatBroadcaster</code> بيوصّل الرسالة للمستخدمين الفاتحين <code>#prs</code>، والـ reviewer بيوصله DM.</li>
+    <li><code>ReviewNotifier.NotifyChanged()</code> بيحدّث <code>/reviews</code> وHome.</li>
+  </ol>
+
+  <h3>مسار Staging QA</h3>
+  <ol class="flow">
+    <li>Trigger يدوي من زرار <strong>Run Staging QA</strong>، أو تلقائي عند Approve (<code>ReviewService</code>) أو Merge (webhook <code>closed</code>).</li>
+    <li><code>StagingQaQueue</code> بياخد الـ job ويطلب من <code>StagingQaService</code> ينفّذه.</li>
+    <li>توليد الـ spec → Guardrail → (login bootstrap لو فيه حساب تست) → <code>npx playwright test</code> → قراءة <code>report.json</code> → Auto-Retry واحد لو المشكلة selector.</li>
+    <li>حفظ النتيجة في <code>StagingQaRuns</code> ونسخ الـ screenshots، ونشر التقرير كرد في thread الـ PR في <code>#prs</code>، وتحديث <code>/reviews</code> عن طريق <code>ReviewNotifier</code>.</li>
+  </ol>
 </section>
 
 <!-- ===================== 7. DATABASE ===================== -->
 <section class="block" id="database">
-  <h2><span class="dot"></span> 7. قاعدة البيانات والـ Migrations (Database Schema &amp; Entities)</h2>
+  <h2><span class="dot"></span> 8. قاعدة البيانات والـ Migrations (Database Schema &amp; Entities)</h2>
   <p class="lead"><code>ApplicationDbContext</code> بيورث من <code>IdentityDbContext&lt;ApplicationUser&gt;</code>، يعني جداول Identity موجودة جنب جداول التطبيق.</p>
 
   <h3>جداول Identity</h3>
-  <p><code>AspNetUsers</code> (مع عمود <code>DisplayName</code>)، <code>AspNetRoles</code>، <code>AspNetUserRoles</code>، <code>AspNetUserClaims</code>، <code>AspNetRoleClaims</code>، <code>AspNetUserLogins</code>، <code>AspNetUserTokens</code>، <code>AspNetUserPasskeys</code>.</p>
+  <p><code>AspNetUsers</code> (مع أعمدة <code>DisplayName</code>، <code>Team</code>، <code>GitHubUsername</code>، <code>DefaultReviewerUserId</code>)، <code>AspNetRoles</code>، <code>AspNetUserRoles</code>، <code>AspNetUserClaims</code>، <code>AspNetRoleClaims</code>، <code>AspNetUserLogins</code>، <code>AspNetUserTokens</code>، <code>AspNetUserPasskeys</code>.</p>
 
   <h3>جداول التطبيق</h3>
   <div class="table-wrap">
@@ -941,12 +1392,20 @@
       <tr><td><code>ChatPin</code></td><td><code>ConversationKey</code>، <code>PinnedById</code></td><td>تابع لـ <code>ChatMessage</code> (Cascade). Unique على <code>MessageId</code></td></tr>
       <tr><td><code>ChatStar</code></td><td><code>UserId</code>، <code>ConversationKey</code></td><td>نجمة على محادثة كاملة. Unique على (<code>UserId</code>، <code>ConversationKey</code>)</td></tr>
       <tr><td><code>ChatReadState</code></td><td><code>UserId</code>، <code>ConversationKey</code>، <code>LastReadAt</code></td><td>آخر وقت قراءة لكل مستخدم في كل محادثة. Unique على (<code>UserId</code>، <code>ConversationKey</code>)</td></tr>
+      <tr><td><code>ReviewSettings</code></td><td><code>GitHubToken</code>، <code>AiProvider</code>، <code>AiModel</code>، <code>AiApiKey</code>، <code>WebhookSecret</code>، <code>StagingBaseUrl</code>، <code>StagingLoginPath</code>، <code>StagingTestEmail</code>، <code>StagingTestPassword</code>، <code>StagingShopifyWebhookSecret</code>، <code>StagingQaAutoOnMerge</code>، <code>StagingQaAutoOnApprove</code></td><td>صف واحد بس (<code>Id = 1</code>). الأسرار بتتحفظ على سيرفر المكتب ومبتتعرضش تاني في الواجهة (preview بس)</td></tr>
+      <tr><td><code>ReviewRepository</code></td><td><code>Owner</code>، <code>Name</code>، <code>Team</code>، <code>DefaultBranch</code>، <code>ReviewGuidelines</code>، <code>IsActive</code>، <code>LastSyncedAtUtc</code></td><td>جدول <code>ReviewRepositories</code>. Index على (<code>Owner</code>، <code>Name</code>)</td></tr>
+      <tr><td><code>PullRequestRecord</code></td><td><code>RepositoryId</code>، <code>PrNumber</code>، <code>Title</code>، <code>State</code>، <code>AuthorGitHubLogin</code>، <code>AuthorUserId</code>، <code>AssignedReviewerId</code>، <code>HeadSha</code>، <code>ComplexityTag</code>، <code>ReviewStatus</code>، <code>AnnouncementMessageId</code></td><td>جدول <code>PullRequests</code>. تابع لـ <code>ReviewRepository</code>، وFK على <code>AspNetUsers</code> للمؤلف والـ reviewer. Index على (<code>RepositoryId</code>، <code>PrNumber</code>) وعلى <code>ReviewStatus</code></td></tr>
+      <tr><td><code>PullRequestReviewAction</code></td><td><code>PullRequestId</code>، <code>ReviewerUserId</code>، <code>Decision</code>، <code>Comment</code></td><td>تابع لـ <code>PullRequests</code>. Index على (<code>ReviewerUserId</code>، <code>CreatedAtUtc</code>)</td></tr>
+      <tr><td><code>AiPrReviewResult</code></td><td><code>PullRequestId</code>، <code>HeadSha</code>، <code>Provider</code>، <code>Model</code>، <code>Summary</code>، <code>FindingsJson</code>، <code>QuestionsForAuthorJson</code>، <code>TopicsJson</code>، العدّادات</td><td>تابع لـ <code>PullRequests</code>. Index على (<code>PullRequestId</code>، <code>CreatedAtUtc</code>)</td></tr>
+      <tr><td><code>DeveloperGrowthBrief</code></td><td><code>UserId</code>، <code>PeriodKey</code>، <code>PeriodLabel</code>، المقاييس، <code>StrengthsJson</code>، <code>RecurringPatternsJson</code>، <code>ResolvedFromPrevPeriodJson</code>، <code>CoachingActionsJson</code>، <code>TopicsObservedJson</code>، <code>NextMonthStudyPlanJson</code>، <code>AiNarrative</code></td><td>جدول <code>DeveloperGrowthBriefs</code>. FK على <code>AspNetUsers</code>، وIndex على (<code>UserId</code>، <code>PeriodKey</code>)</td></tr>
+      <tr><td><code>StagingQaRun</code></td><td><code>Id</code>، <code>PullRequestRecordId</code>، <code>Status</code>، <code>TriggeredBy</code>، <code>StagingUrl</code>، <code>GeneratedSpecCode</code>، عدّادات التستات، <code>RetryCount</code>، <code>AiSummaryMarkdown</code>، <code>RawReportJson</code>، <code>ScreenshotPathsJson</code>، <code>ErrorMessage</code></td><td>جدول <code>StagingQaRuns</code>. FK على <code>PullRequests</code>. Index على (<code>PullRequestRecordId</code>، <code>CreatedAtUtc</code>)</td></tr>
     </tbody>
   </table>
   </div>
   <div class="note info">معرّفات المستخدمين (<code>SenderId</code>، <code>AssigneeId</code>، ...) متخزنة كنصوص (<code>nvarchar(450)</code>) من غير FK مباشر على <code>AspNetUsers</code>، والأسماء بتتجاب عن طريق <code>UserManager</code>.</div>
 
   <h3>الـ Migrations (بالترتيب)</h3>
+  <p>عدد الـ migrations الحالي: <strong>11</strong> (غير ملفات <code>*.Designer.cs</code> و<code>ApplicationDbContextModelSnapshot.cs</code>).</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>#</th><th>Migration</th><th>اللي عمله</th></tr></thead>
@@ -959,6 +1418,9 @@
       <tr><td>6</td><td><code>20261223114704_AddChatReactions</code></td><td><code>ChatReactions</code></td></tr>
       <tr><td>7</td><td><code>20261223115814_AddChatStarsAndPins</code></td><td><code>ChatStars</code>، <code>ChatPins</code></td></tr>
       <tr><td>8</td><td><code>20261223181651_AddChatThreadsAndReadStates</code></td><td>عمود <code>ParentMessageId</code> والـ self-FK، وجدول <code>ChatReadStates</code></td></tr>
+      <tr><td>9</td><td><code>20261225051356_AddCodeReviewAndGrowthModule</code></td><td>عمودين <code>Team</code> و<code>GitHubUsername</code> في <code>AspNetUsers</code>، وجداول <code>ReviewSettings</code>، <code>ReviewRepositories</code>، <code>PullRequests</code>، <code>PullRequestReviewActions</code>، <code>AiPrReviewResults</code>، <code>DeveloperGrowthBriefs</code></td></tr>
+      <tr><td>10</td><td><code>20261225081622_AddPrWebhookAndThreads</code></td><td>عمود <code>WebhookSecret</code> في <code>ReviewSettings</code>، و<code>AnnouncementMessageId</code> في <code>PullRequests</code> (رسالة الـ PR في <code>#prs</code>)، و<code>DefaultReviewerUserId</code> في <code>AspNetUsers</code></td></tr>
+      <tr><td>11</td><td><code>20261225091248_AddStagingQaModule</code></td><td>أعمدة Staging في <code>ReviewSettings</code> (<code>StagingBaseUrl</code>، <code>StagingLoginPath</code>، <code>StagingTestEmail</code>، <code>StagingTestPassword</code>، <code>StagingShopifyWebhookSecret</code>، <code>StagingQaAutoOnMerge</code>، <code>StagingQaAutoOnApprove</code>)، وجدول <code>StagingQaRuns</code></td></tr>
     </tbody>
   </table>
   </div>
@@ -967,7 +1429,7 @@
 
 <!-- ===================== 8. RUN ===================== -->
 <section class="block" id="run">
-  <h2><span class="dot"></span> 8. إزاي تشغّل المشروع (How to Run Locally)</h2>
+  <h2><span class="dot"></span> 9. إزاي تشغّل المشروع وتجهّزه (How to Run &amp; Set Up Locally)</h2>
 
   <h3>المتطلبات</h3>
   <ul>
@@ -975,6 +1437,8 @@
     <li>SQL Server LocalDB للتطوير، أو SQL Server Express على جهاز المكتب</li>
     <li>Microsoft Edge WebView2 Runtime لتطبيق الـ Desktop</li>
     <li><code>ffmpeg</code> موجود على الـ PATH لو هتستخدم ضغط الصور والفيديو والصوت في الشات</li>
+    <li><code>cloudflared</code> لو هتفتح السيرفر للزملاء بره الشبكة أو تستقبل GitHub Webhooks</li>
+    <li>Node.js + Playwright لو هتستخدم Staging QA (شوف خطوة التثبيت تحت)</li>
   </ul>
 
   <h3>Build</h3>
@@ -991,8 +1455,34 @@
   <pre><code>dotnet run --project src\AllInOne.Desktop\AllInOne.Desktop.csproj</code></pre>
   <p>أول مرة هيسألك عن عنوان السيرفر. على نفس الجهاز استخدم <code>http://localhost:5080</code>، ومن جهاز تاني استخدم <code>http://SERVER-IP:5080</code>.</p>
 
-  <h3>حساب الـ Owner</h3>
-  <p>بيانات حساب الـ Owner الافتراضي موجودة في قسم <code>Seed</code> في <code>src/AllInOne.Web/appsettings.json</code> (<code>Seed:OwnerEmail</code> و<code>Seed:OwnerPassword</code> و<code>Seed:OwnerDisplayName</code>). غيّر كلمة السر بعد أول دخول، واعمل باقي الحسابات من صفحة <strong>Admin</strong>.</p>
+  <h3>فتح السيرفر من بره الشبكة (Cloudflare Quick Tunnel)</h3>
+  <p>الأمر ده بيفتح نفق مؤقت مجاني من غير دومين، وبيدّي رابط <code>https://...trycloudflare.com</code> مربوط بالسيرفر المحلي. استخدم <code>127.0.0.1</code> بدل <code>localhost</code> عشان <code>cloudflared</code> ميدخلش على IPv6 (<code>[::1]</code>) ويطلع 502:</p>
+  <pre><code>cloudflared tunnel --url http://127.0.0.1:5080</code></pre>
+  <p>لازم <code>AllInOne.Web</code> يكون شغال على port 5080 قبل تشغيل النفق. الرابط بيتغيّر كل مرة النفق يشتغل من جديد، فلازم تحدّث Payload URL في GitHub لو اتغيّر.</p>
+
+  <h3>إعداد GitHub Webhook</h3>
+  <ol class="flow">
+    <li>من <code>/reviews</code> → تاب <strong>Setup</strong> → قسم <strong>GitHub Webhook</strong>: انسخ الـ <strong>Payload URL</strong> المعروض، واكتب <strong>Webhook Secret</strong> واحفظ.</li>
+    <li>ضيف الـ repos في <strong>Tracked Repositories</strong> وحدّد التيم لكل repo، واعمل <strong>Sync GitHub</strong>.</li>
+    <li>من صفحة <code>Admin</code> حدّد لكل مطوّر الـ Dev team والـ GitHub username والـ Default Reviewer.</li>
+    <li>في GitHub: <strong>Repo → Settings → Webhooks → Add webhook</strong>:
+      <ul>
+        <li><strong>Payload URL:</strong> <code>https://&lt;your-tunnel&gt;.trycloudflare.com/api/webhooks/github</code></li>
+        <li><strong>Content type:</strong> <code>application/json</code></li>
+        <li><strong>Secret:</strong> نفس الـ Webhook Secret المحفوظ في Setup</li>
+        <li><strong>Events:</strong> اختار <strong>Let me select individual events</strong> وعلّم على <strong>Pull requests</strong> بس</li>
+      </ul>
+    </li>
+    <li>GitHub بيبعت <code>ping</code> بعد الإضافة؛ لو الرد 2xx يبقى الربط تمام.</li>
+  </ol>
+
+  <h3>تثبيت Playwright للـ Staging QA (مرة واحدة)</h3>
+  <p>في PowerShell على سيرفر المكتب:</p>
+  <pre><code>mkdir "$env:LOCALAPPDATA\AllInOne\playwright-qa" -Force; cd "$env:LOCALAPPDATA\AllInOne\playwright-qa"; npm init -y; npm i -D @playwright/test; npx playwright install chromium</code></pre>
+  <p>بعدها افتح <code>Reviews → Setup → Staging QA (Playwright)</code> وتأكد إن الحالة <code>Playwright Ready</code>، وادخل <strong>Staging Base URL</strong> و<strong>Login Path</strong> وحساب التست (اختياري) و<strong>Shopify Webhook Secret</strong> (اختياري).</p>
+
+  <h3>بيانات الدخول والمفاتيح</h3>
+  <p>بيانات حساب الـ Owner الافتراضي موجودة في قسم <code>Seed</code> في <code>src/AllInOne.Web/appsettings.json</code> (<code>Seed:OwnerEmail</code> و<code>Seed:OwnerPassword</code> و<code>Seed:OwnerDisplayName</code>). غيّر كلمة السر بعد أول دخول، واعمل باقي الحسابات من صفحة <strong>Admin</strong>. أما GitHub token ومفتاح الـ AI والـ Webhook Secret وبيانات تست الـ Staging فبتتدخل من <code>Reviews → Setup</code> وبتتحفظ على سيرفر المكتب بس.</p>
 
   <h3>النشر على جهاز المكتب (من الـ README)</h3>
   <pre><code>dotnet publish src\AllInOne.Web\AllInOne.Web.csproj -c Release -o publish\server

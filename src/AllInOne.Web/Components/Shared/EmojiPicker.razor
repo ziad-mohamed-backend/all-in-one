@@ -9,7 +9,7 @@
         <button type="button" class="@(_category == "frequent" ? "on" : null)" title="Frequently used" @onclick='() => Jump("frequent")'><Icon Name="clock" Size="18" /></button>
         @foreach (var cat in Categories)
         {
-            <button type="button" class="@(_category == cat.Id ? "on" : null)" title="@cat.Label" @onclick="() => Jump(cat.Id)">@cat.Items[0].Char</button>
+            <button type="button" class="@(_category == cat.Id ? "on" : null)" title="@cat.Label" @onclick="() => Jump(cat.Id)"><img class="sk-em sk-em--tab" src="@SlackText.EmojiImgUrl(cat.Items[0].Char)" alt="@cat.Items[0].Char" loading="lazy" draggable="false" onerror="this.replaceWith(document.createTextNode(this.alt))" /></button>
         }
     </div>
     <div class="sk-emoji-body">
@@ -24,7 +24,7 @@
             <div class="sk-emoji-grid">
                 @foreach (var e in matches)
                 {
-                    <button type="button" title=":@e.Name.Replace(' ', '_'):" @onmouseover="() => _hover = e" @onclick="() => Pick(e.Char)">@e.Char</button>
+                    <button type="button" title=":@e.Name.Replace(' ', '_'):" @onmouseover="() => _hover = e" @onclick="() => Pick(e.Char)"><img class="sk-em sk-em--grid" src="@SlackText.EmojiImgUrl(e.Char)" alt="@e.Char" loading="lazy" draggable="false" onerror="this.replaceWith(document.createTextNode(this.alt))" /></button>
                 }
             </div>
         }
@@ -34,7 +34,7 @@
             <div class="sk-emoji-grid">
                 @foreach (var e in Frequent)
                 {
-                    <button type="button" title=":@e.Name.Replace(' ', '_'):" @onmouseover="() => _hover = e" @onclick="() => Pick(e.Char)">@e.Char</button>
+                    <button type="button" title=":@e.Name.Replace(' ', '_'):" @onmouseover="() => _hover = e" @onclick="() => Pick(e.Char)"><img class="sk-em sk-em--grid" src="@SlackText.EmojiImgUrl(e.Char)" alt="@e.Char" loading="lazy" draggable="false" onerror="this.replaceWith(document.createTextNode(this.alt))" /></button>
                 }
             </div>
             @foreach (var cat in Categories)
@@ -43,7 +43,7 @@
                 <div class="sk-emoji-grid">
                     @foreach (var e in cat.Items)
                     {
-                        <button type="button" title=":@e.Name.Replace(' ', '_'):" @onmouseover="() => _hover = e" @onclick="() => Pick(e.Char)">@e.Char</button>
+                        <button type="button" title=":@e.Name.Replace(' ', '_'):" @onmouseover="() => _hover = e" @onclick="() => Pick(e.Char)"><img class="sk-em sk-em--grid" src="@SlackText.EmojiImgUrl(e.Char)" alt="@e.Char" loading="lazy" draggable="false" onerror="this.replaceWith(document.createTextNode(this.alt))" /></button>
                     }
                 </div>
             }
@@ -55,13 +55,13 @@
             <div class="sk-emoji-grid">
                 @foreach (var e in cat.Items)
                 {
-                    <button type="button" title=":@e.Name.Replace(' ', '_'):" @onmouseover="() => _hover = e" @onclick="() => Pick(e.Char)">@e.Char</button>
+                    <button type="button" title=":@e.Name.Replace(' ', '_'):" @onmouseover="() => _hover = e" @onclick="() => Pick(e.Char)"><img class="sk-em sk-em--grid" src="@SlackText.EmojiImgUrl(e.Char)" alt="@e.Char" loading="lazy" draggable="false" onerror="this.replaceWith(document.createTextNode(this.alt))" /></button>
                 }
             </div>
         }
     </div>
     <div class="sk-emoji-foot">
-        <span class="sk-emoji-preview">@(_hover?.Char ?? "👋")</span>
+        <span class="sk-emoji-preview"><img class="sk-em sk-em--prev" src="@SlackText.EmojiImgUrl(_hover?.Char ?? "👋")" alt="@(_hover?.Char ?? "👋")" draggable="false" onerror="this.replaceWith(document.createTextNode(this.alt))" /></span>
         <strong>:@((_hover?.Name ?? "wave").Replace(' ', '_')):</strong>
     </div>
 </div>

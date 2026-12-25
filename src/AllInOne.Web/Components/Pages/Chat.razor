@@ -957,11 +957,18 @@
         }
         else
         {
-            var project = string.IsNullOrWhiteSpace(Channel) || Channel.Equals("general", StringComparison.OrdinalIgnoreCase)
+            var isPrs = string.Equals(Channel, "prs", StringComparison.OrdinalIgnoreCase);
+            var project = string.IsNullOrWhiteSpace(Channel) || isPrs || Channel.Equals("general", StringComparison.OrdinalIgnoreCase)
                 ? null
-                : _projects.FirstOrDefault(p => SlackText.Slug(p.Name) != "general" &&
+                : _projects.FirstOrDefault(p => SlackText.Slug(p.Name) is not ("general" or "prs") &&
                     (SlackText.Slug(p.Name) == Channel.ToLowerInvariant() || p.Id.ToString("N") == Channel));
-            if (project is null)
+            if (isPrs)
+            {
+                _conversationKey = ChatKeys.Prs;
+                _channelName = "prs";
+                _channelDescription = "Pull requests from GitHub — one thread per PR for the author and reviewer to discuss.";
+            }
+            else if (project is null)
             {
                 _conversationKey = ChatKeys.General;
                 _channelName = "general";
@@ -1366,7 +1373,7 @@
                                 {
                                     var emoji = reaction.Emoji;
                                     <button type="button" class="sk-react @(reaction.Mine ? "mine" : null)" title="@(reaction.Mine ? "You reacted" : "React") with @emoji" @onclick="() => ToggleReactionAsync(msgId, emoji)">
-                                        <span class="sk-react-emoji">@emoji</span>
+                                        <span class="sk-react-emoji"><img class="sk-em sk-em--react" src="@SlackText.EmojiImgUrl(emoji)" alt="@emoji" loading="lazy" draggable="false" onerror="this.replaceWith(document.createTextNode(this.alt))" /></span>
                                         <span class="sk-react-count">@reaction.Count</span>
                                     </button>
                                 }
@@ -1395,7 +1402,7 @@
                         <div class="sk-actions" @onclick:stopPropagation="true">
                             @foreach (var quick in QuickReactions)
                             {
-                                <button type="button" class="sk-act sk-act--emoji" title="React with @quick" @onclick="() => ToggleReactionAsync(msgId, quick)">@quick</button>
+                                <button type="button" class="sk-act sk-act--emoji" title="React with @quick" @onclick="() => ToggleReactionAsync(msgId, quick)"><img class="sk-em sk-em--act" src="@SlackText.EmojiImgUrl(quick)" alt="@quick" loading="lazy" draggable="false" onerror="this.replaceWith(document.createTextNode(this.alt))" /></button>
                             }
                             <button type="button" class="sk-act" title="Find another reaction" @onclick="() => OpenReactionPicker(msgId, inThread)"><Icon Name="smiley-plus" Size="18" /></button>
                             @if (!inThread)

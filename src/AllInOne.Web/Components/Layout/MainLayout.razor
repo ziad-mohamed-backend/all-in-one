@@ -597,13 +597,14 @@
     private IEnumerable<ChannelItem> Channels()
     {
         yield return new ChannelItem("general", "chat?channel=general", ChatKeys.General, IsChannel(null));
-        var seen = new HashSet<string>(StringComparer.Ordinal) { "general" };
+        yield return new ChannelItem("prs", "chat?channel=prs", ChatKeys.Prs, IsChannel("prs"));
+        var seen = new HashSet<string>(StringComparer.Ordinal) { "general", "prs" };
         foreach (var project in _projects.OrderBy(p => p.Name))
         {
             var slug = SlackText.Slug(project.Name);
             if (!seen.Add(slug))
             {
-                continue; // a project called "General" (or a duplicate name) maps onto the existing channel
+                continue; // a project called "General"/"PRs" (or a duplicate name) maps onto the existing channel
             }
 
             yield return new ChannelItem(slug, $"chat?channel={slug}", ChatKeys.Project(project.Id), IsChannel(slug));

@@ -4,6 +4,7 @@ using AllInOne.Application.Tasks;
 using AllInOne.Infrastructure;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using AllInOne.Web.Components;
@@ -68,7 +69,41 @@ builder.Services.AddSingleton<UnreadTracker>();
 builder.Services.AddSingleton<TaskBoardNotifier>();
 builder.Services.AddSingleton<MediaCompressor>();
 
+// Code review & developer growth
+builder.Services.AddHttpClient(GitHubPrService.HttpClientName, client =>
+{
+    client.BaseAddress = new Uri("https://api.github.com/");
+    client.Timeout = TimeSpan.FromSeconds(30);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("AllInOne-Hub");
+    client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+    client.DefaultRequestHeaders.Add("X-GitHub-Api-Version", "2022-11-28");
+});
+builder.Services.AddHttpClient(AiCodeReviewService.HttpClientName, client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(120);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("AllInOne-Hub");
+});
+builder.Services.AddScoped<GitHubPrService>();
+builder.Services.AddScoped<AiCodeReviewService>();
+builder.Services.AddScoped<ReviewService>();
+builder.Services.AddSingleton<ReviewNotifier>();
+builder.Services.AddScoped<GitHubWebhookHandler>();
+builder.Services.AddSingleton<StagingQaQueue>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<StagingQaQueue>());
+builder.Services.AddScoped<StagingQaService>();
+
+// Behind Cloudflare Tunnel (or any reverse proxy) trust X-Forwarded-For/Proto so the app sees the public
+// HTTPS scheme: Identity cookies, redirects, SignalR and generated links then use https://<public-host>.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
 var app = builder.Build();
+
+app.UseForwardedHeaders();
 
 await IdentitySeed.InitializeAsync(app.Services, app.Configuration);
 using (var scope = app.Services.CreateScope())
@@ -97,10 +132,25 @@ if (app.Configuration.GetValue("UseHttpsRedirection", false))
 app.UseAntiforgery();
 
 app.MapStaticAssets();
+app.MapGet("/qa-screenshots/{runId}/{fileName}", (string runId, string fileName, IWebHostEnvironment env) =>
+{
+    if (!Guid.TryParseExact(runId, "N", out _) || fileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || fileName.Contains("..", StringComparison.Ordinal) || !fileName.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+    {
+        return Results.NotFound();
+    }
+
+    var path = Path.Combine(env.WebRootPath ?? Path.Combine(env.ContentRootPath, "wwwroot"), "qa-screenshots", runId, fileName);
+    return File.Exists(path) ? Results.File(path, "image/png") : Results.NotFound();
+}).RequireAuthorization();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 
 app.MapAdditionalIdentityEndpoints();
+
+app.MapPost(GitHubWebhookHandler.Path, (HttpRequest request, GitHubWebhookHandler handler, CancellationToken cancellationToken) =>
+        handler.HandleAsync(request, cancellationToken))
+    .AllowAnonymous()
+    .DisableAntiforgery();
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok", app = "Expertex" }));
 

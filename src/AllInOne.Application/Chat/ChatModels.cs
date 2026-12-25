@@ -60,6 +60,7 @@ public sealed record ChatThreadDto(
 public static class ChatKeys
 {
     public const string General = "channel:general";
+    public const string Prs = "channel:prs";
     public const string ProjectPrefix = "channel:p:";
 
     public static string Project(Guid projectId) => $"{ProjectPrefix}{projectId:N}";

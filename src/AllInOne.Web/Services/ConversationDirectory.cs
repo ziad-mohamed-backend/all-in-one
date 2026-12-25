@@ -10,8 +10,12 @@ public static class ConversationDirectory
 
     public static List<Conversation> For(string userId, IReadOnlyList<PersonDto> people, IReadOnlyList<ProjectDto> projects)
     {
-        var list = new List<Conversation> { new(ChatKeys.General, "general", "chat?channel=general", true, null) };
-        var seen = new HashSet<string>(StringComparer.Ordinal) { "general" };
+        var list = new List<Conversation>
+        {
+            new(ChatKeys.General, "general", "chat?channel=general", true, null),
+            new(ChatKeys.Prs, "prs", "chat?channel=prs", true, null)
+        };
+        var seen = new HashSet<string>(StringComparer.Ordinal) { "general", "prs" };
         foreach (var project in projects.OrderBy(p => p.Name))
         {
             var slug = SlackText.Slug(project.Name);

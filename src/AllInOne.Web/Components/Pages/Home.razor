@@ -99,7 +99,31 @@
 
         <section class="sk-card">
             <header><h3>Code review</h3><a href="reviews">Open</a></header>
-            <div class="sk-empty sm"><span class="sk-empty-icon"><Icon Name="review" Size="22" /></span><strong>GitHub pull requests</strong><p>PRs waiting for review and AI findings will show up here.</p></div>
+            @if (_reviews is null || _reviews.NeedsReviewCount == 0)
+            {
+                <div class="sk-empty sm"><span class="sk-empty-icon"><Icon Name="review" Size="22" /></span><strong>No PRs waiting for review</strong><p>Open pull requests that need a reviewer and their AI findings show up here.</p></div>
+            }
+            else
+            {
+                <a class="sk-row rv-home-sum" href="reviews">
+                    <span class="sk-kpi-icon tone-orange"><Icon Name="review" Size="18" /></span>
+                    <span class="sk-row-main">
+                        <strong>@_reviews.NeedsReviewCount PR@(_reviews.NeedsReviewCount == 1 ? "" : "s") need review</strong>
+                        <small>@(_reviews.AssignedToMeCount > 0 ? $"{_reviews.AssignedToMeCount} assigned to you" : "None assigned to you")</small>
+                    </span>
+                </a>
+                @foreach (var pr in _reviews.Top)
+                {
+                    <a class="sk-row" href="@($"reviews?pr={pr.Id}")">
+                        <span class="rv-team rv-team--@pr.Team.ToLowerInvariant()">@pr.Team</span>
+                        <span class="sk-row-main">
+                            <strong>@pr.Title</strong>
+                            <small>@pr.RepoFullName #@pr.PrNumber · @(pr.AuthorName ?? pr.AuthorGitHubLogin)@(pr.AssignedReviewerId == _userId ? " · you're reviewing" : "")@(pr.CriticalCount > 0 ? $" · {pr.CriticalCount} critical" : "")</small>
+                        </span>
+                        <span class="rv-cx rv-cx--@pr.ComplexityTag.ToLowerInvariant()">@pr.ComplexityTag</span>
+                    </a>
+                }
+            }
         </section>
     </div>
 </div>
@@ -112,6 +136,7 @@
     private List<PersonDto> _people = [];
     private List<TaskCardDto> _tasks = [];
     private List<TaskCardDto> _overdue = [];
+    private HomeReviewSummary? _reviews;
 
     private int OnlineCount => _people.Count(p => Presence.IsOnline(p.Id));
 
@@ -145,6 +170,16 @@
         _overdue = _tasks.Where(t => t.Overdue).OrderBy(t => t.DueDate).ToList();
         _myOpen = _tasks.Count(t => t.AssigneeId == user.Id && t.Status != WorkTaskStatus.Done);
         _inReview = _tasks.Count(t => t.Status == WorkTaskStatus.InReview);
+
+        try
+        {
+            _reviews = await scope.ServiceProvider.GetRequiredService<ReviewService>().GetHomeSummaryAsync(user.Id);
+        }
+        catch (Exception)
+        {
+            // The review module is optional on Home; never block the dashboard.
+            _reviews = null;
+        }
     }
 
     private void OnPresence() => InvokeAsync(StateHasChanged);

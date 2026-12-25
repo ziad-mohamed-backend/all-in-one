@@ -14,6 +14,29 @@ namespace AllInOne.Web.Services;
 /// </summary>
 public static partial class SlackText
 {
+    /// <summary>Returns the Apple/Slack-style 64px PNG URL for an emoji sequence.</summary>
+    public static string EmojiImgUrl(string emoji)
+    {
+        if (string.IsNullOrEmpty(emoji)) return "";
+        var parts = new List<string>(4);
+        foreach (var rune in emoji.EnumerateRunes())
+        {
+            parts.Add(rune.Value.ToString("x"));
+        }
+        return $"https://cdn.jsdelivr.net/npm/emoji-datasource-apple@15.1.2/img/apple/64/{string.Join("-", parts)}.png";
+    }
+
+    public static bool IsEmojiRune(Rune r)
+    {
+        var v = r.Value;
+        return (v >= 0x1F300 && v <= 0x1FAFF)
+            || (v >= 0x2600 && v <= 0x27BF)
+            || (v >= 0x2300 && v <= 0x23FF)
+            || v == 0x2B50 || v == 0x2B55 || v == 0x203C || v == 0x2049
+            || v == 0x2139 || (v >= 0x2194 && v <= 0x21AA)
+            || (v >= 0x25AA && v <= 0x25FE) || v == 0x2934 || v == 0x2935;
+    }
+
     public static string Slug(string name)
     {
         var builder = new StringBuilder();
@@ -214,11 +237,32 @@ public static partial class SlackText
 
         void Flush(RenderTreeBuilder b, ref int s)
         {
-            if (plain.Length > 0)
+            if (plain.Length == 0) return;
+            var str = plain.ToString();
+            plain.Clear();
+            var buf = new StringBuilder();
+            var en = System.Globalization.StringInfo.GetTextElementEnumerator(str);
+            while (en.MoveNext())
             {
-                b.AddContent(s++, plain.ToString());
-                plain.Clear();
+                var elem = en.GetTextElement();
+                if (Rune.DecodeFromUtf16(elem, out var first, out _) == System.Buffers.OperationStatus.Done && IsEmojiRune(first))
+                {
+                    if (buf.Length > 0) { b.AddContent(s++, buf.ToString()); buf.Clear(); }
+                    b.OpenElement(s++, "img");
+                    b.AddAttribute(s++, "class", "sk-em sk-em--inline");
+                    b.AddAttribute(s++, "src", EmojiImgUrl(elem));
+                    b.AddAttribute(s++, "alt", elem);
+                    b.AddAttribute(s++, "loading", "lazy");
+                    b.AddAttribute(s++, "draggable", "false");
+                    b.AddAttribute(s++, "onerror", "this.replaceWith(document.createTextNode(this.alt))");
+                    b.CloseElement();
+                }
+                else
+                {
+                    buf.Append(elem);
+                }
             }
+            if (buf.Length > 0) b.AddContent(s++, buf.ToString());
         }
 
         while (i < text.Length)

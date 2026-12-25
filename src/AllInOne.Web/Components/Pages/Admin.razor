@@ -10,7 +10,7 @@
 <section class="page-hero">
     <span class="page-kicker">Admin</span>
     <h1>Team accounts</h1>
-    <p>Create accounts for the team. Public registration is closed.</p>
+    <p>Create accounts for the team, set each developer's team (Backend / Frontend), GitHub username and default reviewer so their pull requests show up in Code Reviews and go straight to the right reviewer. Public registration is closed.</p>
 </section>
 
 @if (!string.IsNullOrWhiteSpace(_message))
@@ -49,6 +49,30 @@
                     }
                 </InputSelect>
             </label>
+            <label>
+                Dev team
+                <InputSelect @bind-Value="_form.Team">
+                    <option value="">None</option>
+                    @foreach (var team in DevTeams.All)
+                    {
+                        <option value="@team">@team</option>
+                    }
+                </InputSelect>
+            </label>
+            <label>
+                GitHub username
+                <InputText @bind-Value="_form.GitHubUsername" placeholder="e.g. ziad-mohamed-backend" />
+            </label>
+            <label>
+                Default reviewer
+                <InputSelect @bind-Value="_form.DefaultReviewerUserId">
+                    <option value="">None</option>
+                    @foreach (var candidate in _users)
+                    {
+                        <option value="@candidate.Id">@candidate.DisplayName</option>
+                    }
+                </InputSelect>
+            </label>
             <button type="submit" class="btn btn-primary">Create user</button>
         </EditForm>
     </section>
@@ -61,6 +85,10 @@
                     <th>Name</th>
                     <th>Email</th>
                     <th>Role</th>
+                    <th>Team</th>
+                    <th>GitHub</th>
+                    <th>Default reviewer</th>
+                    <th></th>
                 </tr>
             </thead>
             <tbody>
@@ -70,6 +98,32 @@
                         <td>@user.DisplayName</td>
                         <td>@user.Email</td>
                         <td><span class="pill pill-role">@user.Role</span></td>
+                        <td>
+                            <select class="adm-inline" value="@(user.Team ?? "")" @onchange="e => user.Team = string.IsNullOrEmpty(e.Value?.ToString()) ? null : e.Value?.ToString()">
+                                <option value="">None</option>
+                                @foreach (var team in DevTeams.All)
+                                {
+                                    <option value="@team">@team</option>
+                                }
+                            </select>
+                        </td>
+                        <td>
+                            <input class="adm-inline" type="text" placeholder="username" value="@user.GitHubUsername" @onchange="e => user.GitHubUsername = e.Value?.ToString()" />
+                        </td>
+                        <td>
+                            <select class="adm-inline" value="@(user.DefaultReviewerUserId ?? "")" @onchange="e => user.DefaultReviewerUserId = string.IsNullOrEmpty(e.Value?.ToString()) ? null : e.Value?.ToString()">
+                                <option value="">None</option>
+                                @foreach (var candidate in _users.Where(u => u.Id != user.Id))
+                                {
+                                    <option value="@candidate.Id">@candidate.DisplayName</option>
+                                }
+                            </select>
+                        </td>
+                        <td>
+                            <button type="button" class="btn btn-sm adm-save" disabled="@(!user.Dirty || _savingId == user.Id)" @onclick="() => SaveDevProfileAsync(user)">
+                                @(_savingId == user.Id ? "Saving..." : "Save")
+                            </button>
+                        </td>
                     </tr>
                 }
             </tbody>
@@ -82,6 +136,7 @@
     private List<UserRow> _users = [];
     private string? _message;
     private string? _error;
+    private string? _savingId;
 
     protected override async Task OnInitializedAsync()
     {
@@ -94,7 +149,7 @@
         foreach (var user in UserManager.Users.OrderBy(u => u.DisplayName).ToList())
         {
             var roles = await UserManager.GetRolesAsync(user);
-            rows.Add(new UserRow(user.DisplayName, user.Email ?? "", roles.FirstOrDefault() ?? "-"));
+            rows.Add(new UserRow(user.Id, user.DisplayName, user.Email ?? "", roles.FirstOrDefault() ?? "-", user.Team, user.GitHubUsername, user.DefaultReviewerUserId));
         }
 
         _users = rows;
@@ -122,7 +177,12 @@
             UserName = _form.Email.Trim(),
             Email = _form.Email.Trim(),
             EmailConfirmed = true,
-            DisplayName = _form.DisplayName.Trim()
+            DisplayName = _form.DisplayName.Trim(),
+            Team = DevTeams.Normalize(_form.Team),
+            GitHubUsername = NormalizeGitHub(_form.GitHubUsername),
+            DefaultReviewerUserId = string.IsNullOrWhiteSpace(_form.DefaultReviewerUserId) || _users.All(u => u.Id != _form.DefaultReviewerUserId)
+                ? null
+                : _form.DefaultReviewerUserId
         };
 
         var result = await UserManager.CreateAsync(user, _form.Password);
@@ -138,7 +198,68 @@
         _form.Email = "";
         _form.Password = "";
         _form.Role = AppRoles.Developer;
+        _form.Team = "";
+        _form.GitHubUsername = "";
+        _form.DefaultReviewerUserId = "";
         await LoadUsersAsync();
+    }
+
+    private async Task SaveDevProfileAsync(UserRow row)
+    {
+        _message = null;
+        _error = null;
+        var github = NormalizeGitHub(row.GitHubUsername);
+        if (github is not null && _users.Any(u => u.Id != row.Id && string.Equals(NormalizeGitHub(u.GitHubUsername), github, StringComparison.OrdinalIgnoreCase)))
+        {
+            _error = $"GitHub username {github} is already linked to another account.";
+            return;
+        }
+
+        _savingId = row.Id;
+        try
+        {
+            var user = await UserManager.FindByIdAsync(row.Id);
+            if (user is null)
+            {
+                _error = "User not found.";
+                return;
+            }
+
+            user.Team = DevTeams.Normalize(row.Team);
+            user.GitHubUsername = github;
+            user.DefaultReviewerUserId = string.IsNullOrWhiteSpace(row.DefaultReviewerUserId) || row.DefaultReviewerUserId == user.Id || _users.All(u => u.Id != row.DefaultReviewerUserId)
+                ? null
+                : row.DefaultReviewerUserId;
+            var result = await UserManager.UpdateAsync(user);
+            if (!result.Succeeded)
+            {
+                _error = string.Join(" ", result.Errors.Select(e => e.Description));
+                return;
+            }
+
+            _message = $"Updated {row.DisplayName}'s team, GitHub username and default reviewer. New pull requests will be linked and routed automatically.";
+            await LoadUsersAsync();
+        }
+        finally
+        {
+            _savingId = null;
+        }
+    }
+
+    private static string? NormalizeGitHub(string? value)
+    {
+        var trimmed = value?.Trim().TrimStart('@');
+        if (string.IsNullOrWhiteSpace(trimmed))
+        {
+            return null;
+        }
+
+        if (trimmed.Contains("github.com/", StringComparison.OrdinalIgnoreCase))
+        {
+            trimmed = trimmed[(trimmed.IndexOf("github.com/", StringComparison.OrdinalIgnoreCase) + 11)..].Trim('/').Split('/')[0];
+        }
+
+        return trimmed.Length > 100 ? trimmed[..100] : trimmed;
     }
 
     private sealed class CreateUserForm
@@ -156,7 +277,30 @@
 
         [Required]
         public string Role { get; set; } = AppRoles.Developer;
+
+        public string Team { get; set; } = "";
+
+        public string GitHubUsername { get; set; } = "";
+
+        public string DefaultReviewerUserId { get; set; } = "";
     }
 
-    private sealed record UserRow(string DisplayName, string Email, string Role);
+    private sealed class UserRow(string id, string displayName, string email, string role, string? team, string? gitHubUsername, string? defaultReviewerUserId)
+    {
+        private readonly string? _originalTeam = team;
+        private readonly string? _originalGitHub = gitHubUsername;
+        private readonly string? _originalReviewer = defaultReviewerUserId;
+
+        public string Id { get; } = id;
+        public string DisplayName { get; } = displayName;
+        public string Email { get; } = email;
+        public string Role { get; } = role;
+        public string? Team { get; set; } = team;
+        public string? GitHubUsername { get; set; } = gitHubUsername;
+        public string? DefaultReviewerUserId { get; set; } = defaultReviewerUserId;
+
+        public bool Dirty => !string.Equals(Team ?? "", _originalTeam ?? "", StringComparison.Ordinal)
+            || !string.Equals((GitHubUsername ?? "").Trim(), _originalGitHub ?? "", StringComparison.Ordinal)
+            || !string.Equals(DefaultReviewerUserId ?? "", _originalReviewer ?? "", StringComparison.Ordinal);
+    }
 }

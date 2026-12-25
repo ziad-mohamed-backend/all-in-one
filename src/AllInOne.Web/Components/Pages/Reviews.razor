@@ -1,11 +1,1391 @@
 @page "/reviews"
 @attribute [Authorize]
+@inject IServiceScopeFactory ScopeFactory
+@inject AuthenticationStateProvider AuthState
+@inject ReviewNotifier ReviewChanges
+@inject NavigationManager Nav
+@implements IDisposable
 
-<PageTitle>Reviews</PageTitle>
+<PageTitle>Code Reviews</PageTitle>
 
-<section class="empty-state">
-    <span class="page-kicker">Reviews</span>
-    <h1>Code review comes later</h1>
-    <p>GitHub pull requests and AI review will be added after tasks and chat are in daily use.</p>
-    <span class="pill pill-soon">Coming in a later phase</span>
-</section>
+<div class="rv-page">
+    <header class="rv-head">
+        <nav class="rv-tabs" role="tablist">
+            <button type="button" role="tab" class="rv-tab @(_tab == Tab.Queue ? "active" : null)" @onclick="() => SetTab(Tab.Queue)">
+                <Icon Name="review" Size="14" /> PR Queue
+                @if (NeedsReviewCount > 0)
+                {
+                    <span class="rv-tab-count">@NeedsReviewCount</span>
+                }
+            </button>
+            <button type="button" role="tab" class="rv-tab @(_tab == Tab.Growth ? "active" : null)" @onclick="() => SetTab(Tab.Growth)">
+                <Icon Name="flag" Size="14" /> Growth &amp; Coaching
+            </button>
+            @if (_canManage)
+            {
+                <button type="button" role="tab" class="rv-tab @(_tab == Tab.Setup ? "active" : null)" @onclick="() => SetTab(Tab.Setup)">
+                    <Icon Name="settings" Size="14" /> Setup
+                </button>
+            }
+        </nav>
+        @if (_tab == Tab.Queue)
+        {
+            <button type="button" class="sk-btn sk-btn--primary rv-btn" disabled="@_syncing" @onclick="SyncAllAsync">
+                @if (_syncing)
+                {
+                    <span class="rv-spin"></span><span>Syncing...</span>
+                }
+                else
+                {
+                    <Icon Name="retake" Size="14" /><span>Sync GitHub</span>
+                }
+            </button>
+        }
+    </header>
+
+    @if (!string.IsNullOrWhiteSpace(_flash))
+    {
+        <div class="rv-flash @(_flashOk ? "ok" : "err")">
+            <span>@_flash</span>
+            <button type="button" class="sk-iconbtn" title="Dismiss" @onclick="() => _flash = null"><Icon Name="close" Size="12" /></button>
+        </div>
+    }
+
+    @if (_tab == Tab.Queue)
+    {
+        <section class="rv-toolbar">
+            <div class="rv-pills">
+                @foreach (var team in new[] { "", DevTeams.Backend, DevTeams.Frontend })
+                {
+                    var count = _prs.Count(p => team.Length == 0 || p.Team == team);
+                    <button type="button" class="rv-pill @(_teamFilter == team ? "active" : null)" @onclick="() => _teamFilter = team">
+                        @(team.Length == 0 ? "All" : team) <span>@count</span>
+                    </button>
+                }
+            </div>
+            <div class="rv-filters">
+                <div class="rv-search">
+                    <Icon Name="search" Size="14" />
+                    <input type="search" placeholder="Search PRs, authors..." @bind="_search" @bind:event="oninput" />
+                </div>
+                <div class="rv-dd">
+                    <button type="button" class="rv-dd-btn @(_openMenu == "repo" ? "open" : null)" @onclick="@(() => ToggleMenu("repo"))">
+                        <span>@SelectedRepoLabel</span>
+                        <Icon Name="chevron-down" Size="12" />
+                    </button>
+                    @if (_openMenu == "repo")
+                    {
+                        <div class="rv-dd-backdrop" @onclick="CloseMenus"></div>
+                        <div class="rv-dd-menu" role="menu">
+                            <button type="button" class="rv-dd-item @(_repoFilter == 0 ? "active" : null)" @onclick="() => PickRepo(0)">
+                                <span>All repos</span>
+                                @if (_repoFilter == 0) { <Icon Name="check" Size="13" /> }
+                            </button>
+                            @foreach (var repo in _repos.Where(r => r.IsActive))
+                            {
+                                var rid = repo.Id;
+                                <button type="button" class="rv-dd-item @(_repoFilter == rid ? "active" : null)" @onclick="() => PickRepo(rid)">
+                                    <span>@repo.FullName</span>
+                                    @if (_repoFilter == rid) { <Icon Name="check" Size="13" /> }
+                                </button>
+                            }
+                        </div>
+                    }
+                </div>
+                <div class="rv-dd">
+                    <button type="button" class="rv-dd-btn @(_openMenu == "status" ? "open" : null)" @onclick="@(() => ToggleMenu("status"))">
+                        <span>@SelectedStatusLabel</span>
+                        <Icon Name="chevron-down" Size="12" />
+                    </button>
+                    @if (_openMenu == "status")
+                    {
+                        <div class="rv-dd-backdrop" @onclick="CloseMenus"></div>
+                        <div class="rv-dd-menu" role="menu">
+                            @foreach (var opt in StatusFilterOptions)
+                            {
+                                var val = opt.Value;
+                                <button type="button" class="rv-dd-item @(_statusFilter == val ? "active" : null)" @onclick="() => PickStatus(val)">
+                                    <span>@opt.Label</span>
+                                    @if (_statusFilter == val) { <Icon Name="check" Size="13" /> }
+                                </button>
+                            }
+                        </div>
+                    }
+                </div>
+                <button type="button" class="rv-toggle @(_openOnly ? "active" : null)" @onclick="() => _openOnly = !_openOnly">
+                    <Icon Name="check" Size="12" /> Open only
+                </button>
+            </div>
+        </section>
+
+        <section class="rv-list">
+            @if (_repos.Count == 0)
+            {
+                <div class="sk-empty">
+                    <span class="sk-empty-icon"><Icon Name="review" Size="24" /></span>
+                    <strong>No repositories tracked yet</strong>
+                    <p>@(_canManage ? "Add your GitHub repositories in the Setup tab, then click Sync GitHub." : "Ask your Owner or TeamLead to add the team's GitHub repositories.")</p>
+                    @if (_canManage)
+                    {
+                        <button type="button" class="sk-btn sk-btn--primary" @onclick="() => SetTab(Tab.Setup)">Open Setup</button>
+                    }
+                </div>
+            }
+            else if (VisiblePrs.Count == 0)
+            {
+                <div class="sk-empty sm">
+                    <span class="sk-empty-icon"><Icon Name="check" Size="22" /></span>
+                    <strong>No pull requests match</strong>
+                    <p>Change the filters or click Sync GitHub to pull the latest PRs.</p>
+                </div>
+            }
+            @foreach (var pr in VisiblePrs)
+            {
+                <article class="rv-card @(_selected?.Pr.Id == pr.Id ? "selected" : null)" @onclick="() => OpenPrAsync(pr.Id)">
+                    <div class="rv-card-top">
+                        <span class="rv-team rv-team--@pr.Team.ToLowerInvariant()">@pr.Team</span>
+                        <span class="rv-repo">@pr.RepoFullName <b>#@pr.PrNumber</b></span>
+                        <span class="rv-state rv-state--@pr.State.ToLowerInvariant()">@pr.State</span>
+                        <span class="rv-grow"></span>
+                        <span class="rv-status rv-status--@pr.ReviewStatus.ToLowerInvariant()">@StatusLabel(pr.ReviewStatus)</span>
+                    </div>
+                    <h3 class="rv-card-title">@pr.Title</h3>
+                    <div class="rv-card-meta">
+                        <span class="rv-people">
+                            <span class="sk-av sk-av--20" style="background:@SlackText.AvatarColor(pr.AuthorUserId ?? pr.AuthorGitHubLogin)">@SlackText.Initials(pr.AuthorName ?? pr.AuthorGitHubLogin)</span>
+                            @(pr.AuthorName ?? "@" + pr.AuthorGitHubLogin)
+                            <span class="rv-arrow">→</span>
+                            @if (pr.ReviewerName is not null)
+                            {
+                                <span class="rv-chip">@pr.ReviewerName</span>
+                            }
+                            else
+                            {
+                                <span class="rv-chip rv-chip--empty">No reviewer</span>
+                            }
+                        </span>
+                        <span class="rv-diffstat"><i class="add">+@pr.Additions</i> <i class="del">-@pr.Deletions</i> · @pr.ChangedFilesCount files</span>
+                        <span class="rv-cx rv-cx--@pr.ComplexityTag.ToLowerInvariant()">@pr.ComplexityTag</span>
+                        @if (pr.CriticalCount is int critical)
+                        {
+                            @if (critical > 0)
+                            {
+                                <span class="rv-sev rv-sev--critical">@critical Critical</span>
+                            }
+                            @if (pr.WarningCount > 0)
+                            {
+                                <span class="rv-sev rv-sev--warning">@pr.WarningCount Warning</span>
+                            }
+                            @if (critical == 0 && pr.WarningCount == 0)
+                            {
+                                <span class="rv-sev rv-sev--clean"><Icon Name="check" Size="11" /> AI clean</span>
+                            }
+                        }
+                        <span class="rv-time">@Ago(pr.UpdatedAtUtc)</span>
+                    </div>
+                </article>
+            }
+        </section>
+    }
+
+    @if (_tab == Tab.Growth)
+    {
+        <section class="rv-toolbar">
+            @if (_canManage)
+            {
+                <div class="rv-pills">
+                    @foreach (var team in new[] { "", DevTeams.Backend, DevTeams.Frontend })
+                    {
+                        <button type="button" class="rv-pill @(_growthTeam == team ? "active" : null)" @onclick="() => SetGrowthTeamAsync(team)">
+                            @(team.Length == 0 ? "All" : team) <span>@_people.Count(p => team.Length == 0 || p.Team == team)</span>
+                        </button>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="rv-private"><Icon Name="lock" Size="14" /> Private to you — teammates can't see your growth brief.</div>
+            }
+            <div class="rv-filters">
+                @if (_canManage)
+                {
+                    <select class="rv-select rv-select--wide" value="@_growthUserId" @onchange="OnGrowthUserChanged">
+                        @foreach (var candidate in GrowthPeople)
+                        {
+                            <option value="@candidate.Id">@candidate.Name@(candidate.Team is null ? "" : $" · {candidate.Team}")</option>
+                        }
+                    </select>
+                }
+                <select class="rv-select" @bind="_period">
+                    @foreach (var key in ReviewPeriods.Recent(12))
+                    {
+                        <option value="@key">@ReviewPeriods.Label(key)@(_history.Any(h => h.PeriodKey == key) ? " ✓" : "")</option>
+                    }
+                </select>
+                <button type="button" class="sk-btn sk-btn--primary rv-btn" disabled="@(_generating || string.IsNullOrEmpty(_growthUserId))" @onclick="GenerateBriefAsync">
+                    @if (_generating)
+                    {
+                        <span class="rv-spin"></span><span>Generating...</span>
+                    }
+                    else
+                    {
+                        <Icon Name="compose" Size="14" /><span>@(CurrentBrief is null ? "Generate Brief" : "Regenerate")</span>
+                    }
+                </button>
+            </div>
+        </section>
+
+        <div class="rv-growth">
+            @{ var person = _people.FirstOrDefault(p => p.Id == _growthUserId); }
+            @if (person is not null)
+            {
+                <div class="rv-dev">
+                    <span class="sk-av sk-av--48" style="background:@SlackText.AvatarColor(person.Id)">@SlackText.Initials(person.Name)</span>
+                    <div>
+                        <h2>@person.Name</h2>
+                        <p>@person.Role@(person.Team is null ? "" : $" · {person.Team} team")@(person.GitHubUsername is null ? " · GitHub not linked" : $" · @{person.GitHubUsername}")</p>
+                    </div>
+                    <span class="rv-nograde" title="Evidence and coaching, not a score">No single grade — evidence, growth &amp; coaching</span>
+                </div>
+            }
+
+            <section class="rv-panel">
+                <header><h3><Icon Name="history" Size="16" /> Learning Curve</h3><span>@_history.Count saved month(s)</span></header>
+                @if (_history.Count == 0)
+                {
+                    <p class="sk-muted">Generate a brief for this month (and past months) to start the learning curve. Each saved month becomes a point on the trend.</p>
+                }
+                else
+                {
+                    var curve = _history.TakeLast(6).ToList();
+                    <div class="rv-curve">
+                        @CurveChart("Critical + Warning findings", "Lower is better", curve, b => b.CriticalIssuesCount + b.WarningIssuesCount, b => b.CriticalIssuesCount, lowerIsBetter: true)
+                        @CurveChart("Complex PRs handled", "Higher means more ownership", curve, b => b.ComplexPrCount, null, lowerIsBetter: false)
+                        @CurveChart("On-time delivery %", "Tasks done by due date", curve, b => (int)Math.Round(b.OnTimeTaskRate), null, lowerIsBetter: false, suffix: "%")
+                        @CurveChart("Reviews given", "Helping teammates", curve, b => b.ReviewsGivenCount, null, lowerIsBetter: false)
+                    </div>
+                }
+            </section>
+
+            @if (CurrentBrief is { } brief)
+            {
+                <div class="rv-metrics">
+                    <div class="rv-metric"><span class="sk-kpi-icon tone-blue"><Icon Name="review" Size="16" /></span><div><strong>@brief.ShippedPrCount</strong><small>Shipped PRs · @brief.ComplexPrCount complex</small></div></div>
+                    <div class="rv-metric"><span class="sk-kpi-icon tone-green"><Icon Name="tasks" Size="16" /></span><div><strong>@brief.CompletedTaskCount</strong><small>Completed tasks · @brief.OnTimeTaskRate.ToString("0")% on time</small></div></div>
+                    <div class="rv-metric"><span class="sk-kpi-icon tone-orange"><Icon Name="code" Size="16" /></span><div><strong>@brief.AvgPrLines</strong><small>Avg PR size (lines)</small></div></div>
+                    <div class="rv-metric"><span class="sk-kpi-icon tone-red"><Icon Name="people" Size="16" /></span><div><strong>@brief.ReviewsGivenCount</strong><small>Reviews given to teammates</small></div></div>
+                </div>
+
+                <section class="rv-panel rv-narrative">
+                    <header><h3>@brief.PeriodLabel summary</h3><span>Updated @brief.CreatedAtUtc.ToLocalTime().ToString("MMM d, HH:mm")</span></header>
+                    <p>@brief.Narrative</p>
+                </section>
+
+                <div class="rv-insights">
+                    <section class="rv-panel rv-ins rv-ins--good">
+                        <header><h3><Icon Name="check" Size="16" /> Strengths</h3></header>
+                        <ul>@foreach (var item in brief.Strengths) { <li>@item</li> }</ul>
+                    </section>
+                    <section class="rv-panel rv-ins rv-ins--watch">
+                        <header><h3><Icon Name="flag" Size="16" /> Recurring Patterns to Watch</h3></header>
+                        @if (brief.RecurringPatterns.Count == 0)
+                        {
+                            <p class="sk-muted">No mistakes repeating across PRs this month.</p>
+                        }
+                        <ul>@foreach (var item in brief.RecurringPatterns) { <li>@item</li> }</ul>
+                    </section>
+                    <section class="rv-panel rv-ins rv-ins--resolved">
+                        <header><h3><Icon Name="star" Size="16" /> Resolved Since Last Month</h3></header>
+                        @if (brief.ResolvedFromPrevPeriod.Count == 0)
+                        {
+                            <p class="sk-muted">@(_history.Any(h => string.CompareOrdinal(h.PeriodKey, brief.PeriodKey) < 0) ? "Nothing resolved vs last month yet." : "Generate last month's brief to compare progress.")</p>
+                        }
+                        <div class="rv-badges">@foreach (var item in brief.ResolvedFromPrevPeriod) { <span class="rv-resolved">@item</span> }</div>
+                    </section>
+                </div>
+
+                <section class="rv-panel rv-breadth">
+                    <header><h3><Icon Name="board" Size="16" /> Tech Breadth &amp; Topics Touched</h3><span class="rv-breadth-label">@(string.IsNullOrWhiteSpace(brief.BreadthSummary) ? "Not assessed" : brief.BreadthSummary)</span></header>
+                    @if (brief.TopicsObserved.Count == 0)
+                    {
+                        <p class="sk-muted">No topics detected yet — run AI reviews on this developer's PRs to map their tech areas.</p>
+                    }
+                    <div class="rv-topics">@foreach (var topic in brief.TopicsObserved) { <span class="rv-topic">@topic</span> }</div>
+                </section>
+
+                <div class="rv-plans">
+                    <section class="rv-panel rv-coach">
+                        <header><h3><Icon Name="people" Size="16" /> TeamLead Coaching Plan</h3><span>For 1-on-1s</span></header>
+                        <ol>@foreach (var step in brief.CoachingActions) { <li>@step</li> }</ol>
+                    </section>
+                    <section class="rv-panel rv-study">
+                        <header><h3><Icon Name="calendar" Size="16" /> Next Month Study Plan (for TeamLead)</h3></header>
+                        @if (brief.NextMonthStudyPlan.Count == 0)
+                        {
+                            <p class="sk-muted">No study recommendations yet.</p>
+                        }
+                        @foreach (var item in brief.NextMonthStudyPlan)
+                        {
+                            <div class="rv-study-item">
+                                <strong>@item.Topic</strong>
+                                <p><b>Why:</b> @item.Why</p>
+                                <p class="rv-goal"><Icon Name="flag" Size="12" /> <b>Goal:</b> @item.SuggestedGoal</p>
+                            </div>
+                        }
+                    </section>
+                </div>
+            }
+            else if (!string.IsNullOrEmpty(_growthUserId))
+            {
+                <div class="sk-empty sm">
+                    <span class="sk-empty-icon"><Icon Name="flag" Size="22" /></span>
+                    <strong>No brief for @ReviewPeriods.Label(_period) yet</strong>
+                    <p>Click Generate Brief to build it from shipped PRs, completed tasks, reviews given and AI findings.</p>
+                </div>
+            }
+        </div>
+    }
+
+    @if (_tab == Tab.Setup && _canManage)
+    {
+        <div class="rv-setup">
+            <section class="rv-panel">
+                <header><h3><Icon Name="shield" Size="16" /> GitHub &amp; AI Provider</h3>@if (_settings?.UpdatedAtUtc is DateTime updated) { <span>Saved @updated.ToLocalTime().ToString("MMM d, HH:mm")</span> }</header>
+                <div class="rv-form">
+                    <label>
+                        <span>GitHub Personal Access Token <em class="rv-secret @(_settings?.HasGitHubToken == true ? "set" : null)">@(_settings?.GitHubTokenPreview ?? "Not configured")</em></span>
+                        <input type="password" autocomplete="new-password" placeholder="@(_settings?.HasGitHubToken == true ? "Leave blank to keep the current token" : "ghp_... (read access to pull requests)")" @bind="_settingsForm.GitHubToken" />
+                        @if (_settings?.HasGitHubToken == true)
+                        {
+                            <label class="rv-check"><input type="checkbox" @bind="_settingsForm.ClearGitHubToken" /> Remove saved token</label>
+                        }
+                    </label>
+                    <div class="rv-form-row">
+                        <label>
+                            <span>AI Provider</span>
+                            <select class="rv-select" value="@_settingsForm.AiProvider" @onchange="OnProviderChanged">
+                                @foreach (var provider in ReviewAiProviders.All)
+                                {
+                                    <option value="@provider">@provider</option>
+                                }
+                            </select>
+                        </label>
+                        <label class="rv-grow">
+                            <span>Model</span>
+                            <input type="text" @bind="_settingsForm.AiModel" />
+                        </label>
+                    </div>
+                    <div class="rv-presets">
+                        @foreach (var preset in ModelPresets)
+                        {
+                            <button type="button" class="rv-preset @(_settingsForm.AiModel == preset.Model ? "active" : null)" @onclick="() => { _settingsForm.AiProvider = preset.Provider; _settingsForm.AiModel = preset.Model; }">@preset.Model</button>
+                        }
+                    </div>
+                    <label>
+                        <span>AI API Key <em class="rv-secret @(_settings?.HasAiApiKey == true ? "set" : null)">@(_settings?.AiApiKeyPreview ?? "Not configured")</em></span>
+                        <input type="password" autocomplete="new-password" placeholder="@(_settings?.HasAiApiKey == true ? "Leave blank to keep the current key" : "Without a key the built-in analyzer is used")" @bind="_settingsForm.AiApiKey" />
+                        @if (_settings?.HasAiApiKey == true)
+                        {
+                            <label class="rv-check"><input type="checkbox" @bind="_settingsForm.ClearAiApiKey" /> Remove saved key</label>
+                        }
+                    </label>
+                    <div class="rv-webhook">
+                        <div class="rv-webhook-head"><Icon Name="link" Size="14" /> <strong>GitHub Webhook</strong></div>
+                        <label>
+                            <span>Payload URL</span>
+                            <code class="rv-webhook-url">@WebhookUrl</code>
+                        </label>
+                        <label>
+                            <span>Webhook Secret <em class="rv-secret @(_settings?.HasWebhookSecret == true ? "set" : null)">@(_settings?.WebhookSecretPreview ?? "Not configured")</em></span>
+                            <input type="password" autocomplete="new-password" placeholder="@(_settings?.HasWebhookSecret == true ? "Leave blank to keep the current secret" : "Same secret you enter in GitHub → Settings → Webhooks")" @bind="_settingsForm.WebhookSecret" />
+                            @if (_settings?.HasWebhookSecret == true)
+                            {
+                                <label class="rv-check"><input type="checkbox" @bind="_settingsForm.ClearWebhookSecret" /> Remove saved secret</label>
+                            }
+                        </label>
+                        <p class="rv-hint">In GitHub → repo Settings → Webhooks: content type <code>application/json</code>, choose <b>Let me select individual events → Pull requests</b>.<br />Running on the office server? Use your Cloudflare Tunnel public HTTPS URL (e.g. <code>https://hub.your-domain/api/webhooks/github</code>).</p>
+                    </div>
+
+                    <div class="rv-webhook rv-staging">
+                        <div class="rv-webhook-head"><Icon Name="shield" Size="14" /> <strong>Staging QA (Playwright)</strong>
+                            <span class="rv-qa-env @(_playwrightReady ? "ready" : null)">@(_playwrightLabel ?? "Checking...")</span>
+                        </div>
+                        <label>
+                            <span>Staging Base URL</span>
+                            <input type="text" placeholder="https://staging.expertex.ai" @bind="_settingsForm.StagingBaseUrl" />
+                        </label>
+                        <label>
+                            <span>Login Path</span>
+                            <input type="text" placeholder="/login" @bind="_settingsForm.StagingLoginPath" />
+                        </label>
+                        <div class="rv-form-row">
+                            <label>
+                                <span>Test Account Email</span>
+                                <input type="text" autocomplete="off" @bind="_settingsForm.StagingTestEmail" />
+                            </label>
+                            <label>
+                                <span>Test Account Password <em class="rv-secret @(_settings?.HasStagingTestPassword == true ? "set" : null)">@(_settings?.StagingTestPasswordPreview ?? "Not configured")</em></span>
+                                <input type="password" autocomplete="new-password" placeholder="@(_settings?.HasStagingTestPassword == true ? "Leave blank to keep the current password" : "Optional")" @bind="_settingsForm.StagingTestPassword" />
+                            </label>
+                        </div>
+                        @if (_settings?.HasStagingTestPassword == true)
+                        {
+                            <label class="rv-check"><input type="checkbox" @bind="_settingsForm.ClearStagingTestPassword" /> Remove saved test password</label>
+                        }
+                        <label>
+                            <span>Shopify Webhook Secret (optional) <em class="rv-secret @(_settings?.HasStagingShopifyWebhookSecret == true ? "set" : null)">@(_settings?.StagingShopifyWebhookSecretPreview ?? "Not configured")</em></span>
+                            <input type="password" autocomplete="new-password" placeholder="@(_settings?.HasStagingShopifyWebhookSecret == true ? "Leave blank to keep the current secret" : "Used only to sign staging webhook checks")" @bind="_settingsForm.StagingShopifyWebhookSecret" />
+                        </label>
+                        @if (_settings?.HasStagingShopifyWebhookSecret == true)
+                        {
+                            <label class="rv-check"><input type="checkbox" @bind="_settingsForm.ClearStagingShopifyWebhookSecret" /> Remove saved Shopify secret</label>
+                        }
+                        <label class="rv-check"><input type="checkbox" @bind="_settingsForm.StagingQaAutoOnMerge" /> Auto-run Staging QA when PR is merged</label>
+                        <label class="rv-check"><input type="checkbox" @bind="_settingsForm.StagingQaAutoOnApprove" /> Auto-run Staging QA when PR is approved</label>
+                        @if (!_playwrightReady && !string.IsNullOrWhiteSpace(_playwrightDetail))
+                        {
+                            <p class="rv-hint">@_playwrightDetail</p>
+                        }
+                    </div>
+                    <p class="rv-hint">Secrets are stored on the office server only and never shown again. A ChatGPT/Gemini chat subscription doesn't include API access — use a pay-as-you-go API key.</p>
+                    <div><button type="button" class="sk-btn sk-btn--primary rv-btn" disabled="@_savingSettings" @onclick="SaveSettingsAsync">@if (_savingSettings) { <span class="rv-spin"></span> } Save settings</button></div>
+                </div>
+            </section>
+
+            <section class="rv-panel">
+                <header><h3><Icon Name="code" Size="16" /> Tracked Repositories</h3><span>@_repos.Count repo(s)</span></header>
+                <div class="rv-form rv-repo-form">
+                    <div class="rv-form-row">
+                        <label><span>Owner</span><input type="text" placeholder="ziad-mohamed-backend" @bind="_repoForm.Owner" /></label>
+                        <label><span>Repo name</span><input type="text" placeholder="all-in-one" @bind="_repoForm.Name" /></label>
+                        <label>
+                            <span>Team</span>
+                            <select class="rv-select" @bind="_repoForm.Team">
+                                @foreach (var team in DevTeams.All) { <option value="@team">@team</option> }
+                            </select>
+                        </label>
+                        <label><span>Default branch</span><input type="text" @bind="_repoForm.DefaultBranch" /></label>
+                    </div>
+                    <label>
+                        <span>Review guidelines (passed to the AI reviewer)</span>
+                        <textarea rows="3" placeholder="e.g. Use async EF Core everywhere, no business logic in Razor pages, validate all DTOs, avoid N+1 queries..." @bind="_repoForm.ReviewGuidelines"></textarea>
+                    </label>
+                    <div><button type="button" class="sk-btn sk-btn--primary rv-btn" @onclick="AddRepoAsync"><Icon Name="plus" Size="14" /> Add repository</button></div>
+                </div>
+
+                <div class="rv-repos">
+                    @foreach (var repo in _repos)
+                    {
+                        <div class="rv-repo @(repo.IsActive ? null : "paused")">
+                            <span class="rv-team rv-team--@repo.Team.ToLowerInvariant()">@repo.Team</span>
+                            <div class="rv-repo-main">
+                                <strong>@repo.FullName</strong>
+                                <small>@repo.DefaultBranch · @repo.OpenPrCount open PR(s) · @(repo.LastSyncedAtUtc is DateTime synced ? $"synced {Ago(synced)}" : "never synced")@(string.IsNullOrWhiteSpace(repo.ReviewGuidelines) ? "" : " · has guidelines")</small>
+                            </div>
+                            <label class="rv-toggle" title="@(repo.IsActive ? "Active" : "Paused")">
+                                <input type="checkbox" checked="@repo.IsActive" @onchange="e => ToggleRepoAsync(repo.Id, e.Value is true)" />
+                                <i></i>
+                            </label>
+                            <button type="button" class="sk-btn sm" disabled="@(_syncingRepoId == repo.Id)" @onclick="() => SyncRepoAsync(repo.Id)">
+                                @if (_syncingRepoId == repo.Id) { <span class="rv-spin dark"></span> } else { <Icon Name="retake" Size="13" /> } Sync
+                            </button>
+                            @if (_confirmDeleteRepoId == repo.Id)
+                            {
+                                <button type="button" class="sk-btn sm sk-btn--danger" @onclick="() => DeleteRepoAsync(repo.Id)">Confirm delete</button>
+                                <button type="button" class="sk-btn sm" @onclick="() => _confirmDeleteRepoId = null">Cancel</button>
+                            }
+                            else
+                            {
+                                <button type="button" class="sk-iconbtn" title="Delete repository" @onclick="() => _confirmDeleteRepoId = repo.Id"><Icon Name="trash" Size="15" /></button>
+                            }
+                        </div>
+                    }
+                </div>
+            </section>
+        </div>
+    }
+</div>
+
+@if (_selected is { } detail)
+{
+    var pr = detail.Pr;
+    var isAuthor = IsCurrentUserAuthor(pr);
+    <div class="rv-overlay" @onclick="ClosePr"></div>
+    <aside class="rv-drawer" aria-label="PR review workspace">
+        <header class="rv-drawer-head">
+            <div>
+                <div class="rv-card-top">
+                    <span class="rv-team rv-team--@pr.Team.ToLowerInvariant()">@pr.Team</span>
+                    <span class="rv-repo">@pr.RepoFullName <b>#@pr.PrNumber</b></span>
+                    <span class="rv-state rv-state--@pr.State.ToLowerInvariant()">@pr.State</span>
+                    <span class="rv-status rv-status--@pr.ReviewStatus.ToLowerInvariant()">@StatusLabel(pr.ReviewStatus)</span>
+                </div>
+                <h2>@pr.Title</h2>
+            </div>
+            <div class="rv-drawer-actions">
+                @if (pr.AnnouncementMessageId is Guid threadId)
+                {
+                    <a class="sk-btn sm rv-thread-link" href="@($"chat?channel=prs&thread={threadId}")" title="Open this PR's discussion thread in #prs"><Icon Name="thread" Size="13" /> Open discussion thread</a>
+                }
+                else
+                {
+                    <button type="button" class="sk-btn sm rv-thread-link" disabled="@_announcing" title="Post this PR to #prs and start its discussion thread" @onclick="AnnounceAsync">
+                        @if (_announcing) { <span class="rv-spin"></span><span>Posting...</span> } else { <Icon Name="hash" Size="13" /><span>Post to #prs</span> }
+                    </button>
+                }
+                <a class="sk-btn sm" href="@pr.HtmlUrl" target="_blank" rel="noopener"><Icon Name="arrow-up-right" Size="13" /> GitHub</a>
+                <button type="button" class="sk-iconbtn" title="Close" @onclick="ClosePr"><Icon Name="close" Size="16" /></button>
+            </div>
+        </header>
+
+        <div class="rv-drawer-body">
+            <section class="rv-meta-grid">
+                <div><small>Author</small><strong>@(pr.AuthorName ?? "@" + pr.AuthorGitHubLogin)</strong>@if (pr.AuthorUserId is null) { <em>GitHub user not linked to an account</em> }</div>
+                <div>
+                    <small>Assigned reviewer</small>
+                    <select class="rv-select" value="@(pr.AssignedReviewerId ?? "")" @onchange="OnReviewerChanged">
+                        <option value="">— Unassigned —</option>
+                        @foreach (var candidate in ReviewerCandidates(pr))
+                        {
+                            <option value="@candidate.Id">@candidate.Name@(candidate.Team is null ? "" : $" ({candidate.Team})")</option>
+                        }
+                    </select>
+                </div>
+                <div><small>Size</small><strong><i class="add">+@pr.Additions</i> <i class="del">-@pr.Deletions</i></strong><em>@pr.ChangedFilesCount files</em></div>
+                <div><small>Complexity</small><span class="rv-cx rv-cx--@pr.ComplexityTag.ToLowerInvariant()">@pr.ComplexityTag</span></div>
+            </section>
+
+            @if (!string.IsNullOrWhiteSpace(detail.Description))
+            {
+                <details class="rv-desc"><summary>PR description</summary><pre>@detail.Description</pre></details>
+            }
+
+            <section class="rv-block">
+                <header>
+                    <h3><Icon Name="shield" Size="16" /> AI First-Pass Review</h3>
+                    <button type="button" class="sk-btn sm sk-btn--primary" disabled="@_runningAi" @onclick="RunAiAsync">
+                        @if (_runningAi) { <span class="rv-spin"></span><span>Reviewing...</span> } else { <span>@(detail.LatestAiReview is null ? "Run AI Review" : "Re-run AI Review")</span> }
+                    </button>
+                </header>
+                @if (detail.LatestAiReview is { } aiReview)
+                {
+                    <div class="rv-ai-meta">
+                        <span>@aiReview.Provider · @aiReview.Model</span>
+                        <span>@aiReview.CreatedAtUtc.ToLocalTime().ToString("MMM d, HH:mm")</span>
+                        @if (!string.IsNullOrEmpty(aiReview.HeadSha) && aiReview.HeadSha != detail.HeadSha)
+                        {
+                            <span class="rv-stale">New commits since this review — re-run it</span>
+                        }
+                    </div>
+                    <p class="rv-ai-summary">@aiReview.Summary</p>
+                    <div class="rv-sev-row">
+                        <span class="rv-sev rv-sev--critical">@aiReview.CriticalCount Critical</span>
+                        <span class="rv-sev rv-sev--warning">@aiReview.WarningCount Warning</span>
+                        <span class="rv-sev rv-sev--suggestion">@aiReview.SuggestionCount Suggestion</span>
+                        @foreach (var topic in aiReview.Topics) { <span class="rv-topic sm">@topic</span> }
+                    </div>
+                    @if (aiReview.Findings.Count == 0)
+                    {
+                        <p class="sk-muted">No findings. A human review is still needed for logic and design.</p>
+                    }
+                    <div class="rv-findings">
+                        @foreach (var finding in aiReview.Findings)
+                        {
+                            <div class="rv-finding rv-finding--@finding.Severity.ToLowerInvariant()">
+                                <div class="rv-finding-head">
+                                    <span class="rv-sev rv-sev--@finding.Severity.ToLowerInvariant()">@finding.Severity</span>
+                                    <span class="rv-cat">@finding.Category</span>
+                                    <strong>@finding.Title</strong>
+                                </div>
+                                @if (!string.IsNullOrWhiteSpace(finding.File))
+                                {
+                                    <code class="rv-loc">@finding.File@(string.IsNullOrWhiteSpace(finding.LineHint) ? "" : $" · {finding.LineHint}")</code>
+                                }
+                                <p>@finding.Detail</p>
+                            </div>
+                        }
+                    </div>
+                    @if (aiReview.QuestionsForAuthor.Count > 0)
+                    {
+                        <div class="rv-questions">
+                            <h4>Comprehension questions for the author</h4>
+                            <p>Ask these in the review to confirm the author understands the change (not just AI-generated code).</p>
+                            <ol>@foreach (var q in aiReview.QuestionsForAuthor) { <li>@q</li> }</ol>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <p class="sk-muted">Run the AI review to get a summary, categorized findings and comprehension questions before the human review.</p>
+                }
+            </section>
+
+
+            <section class="rv-block rv-qa">
+                <header>
+                    <h3><Icon Name="shield" Size="16" /> Staging QA</h3>
+                    <div class="rv-qa-actions">
+                        <span class="rv-qa-pill rv-qa-pill--@QaStatusClass(_qaRun?.Status)">@QaStatusLabel(_qaRun?.Status)</span>
+                        @if (CanRunStagingQa(pr))
+                        {
+                            <button type="button" class="sk-btn sm sk-btn--primary" disabled="@QaBusy" @onclick="RunStagingQaAsync">
+                                @if (QaBusy) { <span class="rv-spin"></span><span>Running...</span> } else { <span>Run Staging QA</span> }
+                            </button>
+                        }
+                    </div>
+                </header>
+                @if (_qaRun is null)
+                {
+                    <p class="sk-muted">Not run yet. Runs on staging after merge when that option is enabled, or when you start it here.</p>
+                }
+                else
+                {
+                    <div class="rv-qa-meta">
+                        <span>@_qaRun.PassedTests / @_qaRun.TotalTests passed</span>
+                        <span>Retry count: @_qaRun.RetryCount</span>
+                        <span>@((_qaRun.CompletedAtUtc ?? _qaRun.StartedAtUtc ?? _qaRun.CreatedAtUtc).ToLocalTime().ToString("MMM d, HH:mm"))</span>
+                        <span>@_qaRun.TriggeredBy</span>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(_qaRun.ErrorMessage) && _qaRun.Status is "Error" or "Skipped")
+                    {
+                        <p class="rv-hint">@_qaRun.ErrorMessage</p>
+                    }
+                    @if (_qaRun.Status == "Failed" && !string.IsNullOrWhiteSpace(_qaRun.AiSummaryMarkdown ?? _qaRun.ErrorMessage))
+                    {
+                        <pre class="rv-qa-summary">@(_qaRun.AiSummaryMarkdown ?? _qaRun.ErrorMessage)</pre>
+                    }
+                    @if (_qaRun.ScreenshotPaths.Count > 0)
+                    {
+                        <div class="rv-qa-shots">
+                            @foreach (var shot in _qaRun.ScreenshotPaths)
+                            {
+                                <a href="@shot" target="_blank" rel="noopener" title="Open failure screenshot">
+                                    <img src="@shot" alt="Staging QA failure screenshot" />
+                                </a>
+                            }
+                        </div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(_qaRun.GeneratedSpecCode))
+                    {
+                        <details class="rv-qa-spec">
+                            <summary>View generated Playwright test (.spec.js)</summary>
+                            <pre><code>@_qaRun.GeneratedSpecCode</code></pre>
+                        </details>
+                    }
+                }
+            </section>
+
+            <section class="rv-block">
+                <header>
+                    <h3><Icon Name="code-block" Size="16" /> Changes</h3>
+                    @if (_diff is null)
+                    {
+                        <button type="button" class="sk-btn sm" disabled="@_loadingDiff" @onclick="LoadDiffAsync">@if (_loadingDiff) { <span class="rv-spin dark"></span> } Load Diff</button>
+                    }
+                    else
+                    {
+                        <span class="rv-muted-sm">@_diff.Count file(s)</span>
+                    }
+                </header>
+                @if (_diffError is not null)
+                {
+                    <p class="rv-error">@_diffError</p>
+                }
+                @if (_diff is not null)
+                {
+                    @foreach (var file in _diff)
+                    {
+                        <details class="rv-file" open="@(_diff.Count <= 6)">
+                            <summary>
+                                <span class="rv-file-status rv-file-status--@file.Status">@file.Status</span>
+                                <code>@file.Filename</code>
+                                <span class="rv-diffstat"><i class="add">+@file.Additions</i> <i class="del">-@file.Deletions</i></span>
+                            </summary>
+                            @if (string.IsNullOrEmpty(file.Patch))
+                            {
+                                <p class="sk-muted rv-pad">Binary file or diff too large to display.</p>
+                            }
+                            else
+                            {
+                                <pre class="rv-diff">@foreach (var line in file.Patch.Split('\n')) {<span class="@DiffClass(line)">@line
+</span>}</pre>
+                            }
+                        </details>
+                    }
+                }
+            </section>
+
+            <section class="rv-block">
+                <header><h3><Icon Name="people" Size="16" /> Human Review</h3></header>
+                @if (isAuthor)
+                {
+                    <div class="rv-notice"><Icon Name="info" Size="14" /> This is your PR — you can comment, but a teammate must approve or request changes.</div>
+                }
+                <textarea class="rv-comment" rows="3" placeholder="Technical feedback for the author (what to change and why)..." @bind="_comment" @bind:event="oninput"></textarea>
+                <div class="rv-decisions">
+                    <button type="button" class="sk-btn sk-btn--primary" disabled="@(isAuthor || _submitting)" @onclick="() => SubmitAsync(ReviewDecisions.Approved)"><Icon Name="check" Size="14" /> Approve</button>
+                    <button type="button" class="sk-btn rv-btn-warn" disabled="@(isAuthor || _submitting)" @onclick="() => SubmitAsync(ReviewDecisions.ChangesRequested)"><Icon Name="retake" Size="14" /> Request Changes</button>
+                    <button type="button" class="sk-btn" disabled="@_submitting" @onclick="() => SubmitAsync(ReviewDecisions.Commented)"><Icon Name="thread" Size="14" /> Comment</button>
+                    @if (_submitting) { <span class="rv-spin dark"></span> }
+                </div>
+                <p class="rv-hint">Reviews are technical only — no peer scores. Growth briefs are built from neutral evidence.</p>
+
+                @if (detail.Timeline.Count > 0)
+                {
+                    <ol class="rv-timeline">
+                        @foreach (var action in detail.Timeline.Reverse())
+                        {
+                            <li class="rv-tl rv-tl--@action.Decision.ToLowerInvariant()">
+                                <span class="sk-av sk-av--24" style="background:@SlackText.AvatarColor(action.ReviewerUserId)">@SlackText.Initials(action.ReviewerName)</span>
+                                <div>
+                                    <div><strong>@action.ReviewerName</strong> <span class="rv-tl-decision">@DecisionLabel(action.Decision)</span> <small>@action.CreatedAtUtc.ToLocalTime().ToString("MMM d, HH:mm")</small></div>
+                                    @if (!string.IsNullOrWhiteSpace(action.Comment)) { <p>@action.Comment</p> }
+                                </div>
+                            </li>
+                        }
+                    </ol>
+                }
+            </section>
+        </div>
+    </aside>
+}
+
+@code {
+    private enum Tab { Queue, Growth, Setup }
+
+    private static readonly (string Provider, string Model)[] ModelPresets =
+    [
+        (ReviewAiProviders.OpenAI, "gpt-4.1-mini"),
+        (ReviewAiProviders.OpenAI, "gpt-4.1"),
+        (ReviewAiProviders.Gemini, "gemini-2.5-flash"),
+        (ReviewAiProviders.Gemini, "gemini-2.5-pro")
+    ];
+
+    [SupplyParameterFromQuery(Name = "pr")]
+    public int? PrQuery { get; set; }
+
+    [SupplyParameterFromQuery(Name = "tab")]
+    public string? TabQuery { get; set; }
+
+    private Tab _tab = Tab.Queue;
+    private string _userId = "";
+    private string? _userGitHub;
+    private bool _canManage;
+    private StagingQaRunView? _qaRun;
+    private bool _playwrightReady;
+    private string? _playwrightLabel;
+    private string? _playwrightDetail;
+    private string? _flash;
+    private bool _flashOk;
+
+    private List<ReviewPersonView> _people = [];
+    private List<ReviewRepositoryView> _repos = [];
+    private List<PrListItem> _prs = [];
+
+    // queue
+    private string _teamFilter = "";
+    private int _repoFilter;
+    private string _statusFilter = "";
+    private string? _openMenu;
+
+    private static readonly (string Value, string Label)[] StatusFilterOptions =
+    [
+        ("", "All statuses"),
+        (PrReviewStatus.NeedsReview, "Needs Review"),
+        (PrReviewStatus.ChangesRequested, "Changes Requested"),
+        (PrReviewStatus.Approved, "Approved")
+    ];
+
+    private string SelectedRepoLabel => _repoFilter == 0
+        ? "All repos"
+        : _repos.FirstOrDefault(r => r.Id == _repoFilter)?.FullName ?? "All repos";
+
+    private string SelectedStatusLabel => _statusFilter switch
+    {
+        PrReviewStatus.NeedsReview => "Needs Review",
+        PrReviewStatus.ChangesRequested => "Changes Requested",
+        PrReviewStatus.Approved => "Approved",
+        _ => "All statuses"
+    };
+
+    private void ToggleMenu(string name) => _openMenu = _openMenu == name ? null : name;
+    private void CloseMenus() => _openMenu = null;
+    private void PickRepo(int id) { _repoFilter = id; _openMenu = null; }
+    private void PickStatus(string status) { _statusFilter = status; _openMenu = null; }
+    private string _search = "";
+    private bool _openOnly = true;
+    private bool _syncing;
+    private PrDetailView? _selected;
+    private List<GitHubPrFileDto>? _diff;
+    private string? _diffError;
+    private bool _loadingDiff;
+    private bool _runningAi;
+    private bool _submitting;
+    private string _comment = "";
+
+    // growth
+    private string _growthTeam = "";
+    private string _growthUserId = "";
+    private string _period = ReviewPeriods.KeyFor(DateTime.UtcNow);
+    private List<GrowthBriefView> _history = [];
+    private bool _generating;
+
+    // setup
+    private ReviewSettingsView? _settings;
+    private ReviewSettingsInput _settingsForm = new();
+    private ReviewRepositoryInput _repoForm = new();
+    private bool _savingSettings;
+    private bool _announcing;
+
+    private string WebhookUrl => Nav.BaseUri.TrimEnd('/') + GitHubWebhookHandler.Path;
+    private int? _syncingRepoId;
+    private int? _confirmDeleteRepoId;
+
+    private int NeedsReviewCount => _prs.Count(p => p.State == PrStates.Open && p.ReviewStatus == PrReviewStatus.NeedsReview);
+
+    private GrowthBriefView? CurrentBrief => _history.FirstOrDefault(h => h.PeriodKey == _period);
+
+    private List<ReviewPersonView> GrowthPeople => _people
+        .Where(p => _growthTeam.Length == 0 || p.Team == _growthTeam)
+        .OrderBy(p => p.Team is null)
+        .ThenBy(p => p.Name)
+        .ToList();
+
+    private List<PrListItem> VisiblePrs => _prs
+        .Where(p => !_openOnly || p.State == PrStates.Open)
+        .Where(p => _teamFilter.Length == 0 || p.Team == _teamFilter)
+        .Where(p => _repoFilter == 0 || p.RepositoryId == _repoFilter)
+        .Where(p => _statusFilter.Length == 0 || p.ReviewStatus == _statusFilter)
+        .Where(p => string.IsNullOrWhiteSpace(_search)
+            || p.Title.Contains(_search, StringComparison.OrdinalIgnoreCase)
+            || p.RepoFullName.Contains(_search, StringComparison.OrdinalIgnoreCase)
+            || p.AuthorGitHubLogin.Contains(_search, StringComparison.OrdinalIgnoreCase)
+            || (p.AuthorName?.Contains(_search, StringComparison.OrdinalIgnoreCase) ?? false)
+            || $"#{p.PrNumber}".Contains(_search.Trim(), StringComparison.Ordinal))
+        .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        ReviewChanges.Changed += OnReviewChanged;
+        var state = await AuthState.GetAuthenticationStateAsync();
+        await using (var scope = ScopeFactory.CreateAsyncScope())
+        {
+            var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var user = await userManager.GetUserAsync(state.User);
+            if (user is null)
+            {
+                return;
+            }
+
+            _userId = user.Id;
+            _userGitHub = user.GitHubUsername;
+            var roles = await userManager.GetRolesAsync(user);
+            _canManage = roles.Contains(AppRoles.Owner) || roles.Contains(AppRoles.TeamLead);
+        }
+
+        _growthUserId = _userId;
+        _tab = TabQuery?.ToLowerInvariant() switch
+        {
+            "growth" => Tab.Growth,
+            "setup" when _canManage => Tab.Setup,
+            _ => Tab.Queue
+        };
+
+        await ReloadAsync();
+        if (_tab == Tab.Growth)
+        {
+            await LoadHistoryAsync();
+        }
+        else if (_tab == Tab.Setup)
+        {
+            await LoadSettingsAsync();
+        }
+
+        if (PrQuery is int prId)
+        {
+            _openOnly = false;
+            await OpenPrAsync(prId);
+        }
+    }
+
+    private async Task<T> WithReviews<T>(Func<ReviewService, Task<T>> action)
+    {
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        return await action(scope.ServiceProvider.GetRequiredService<ReviewService>());
+    }
+
+    private async Task ReloadAsync()
+    {
+        (_people, _repos, _prs) = await WithReviews(async s => (
+            (await s.GetPeopleAsync()).ToList(),
+            (await s.GetRepositoriesAsync()).ToList(),
+            (await s.GetPullRequestsAsync()).ToList()));
+    }
+
+    private void OnReviewChanged() => _ = InvokeAsync(async () =>
+    {
+        try
+        {
+            await ReloadAsync();
+            if (_selected is not null)
+            {
+                _selected = await WithReviews(s => s.GetPullRequestDetailAsync(_selected.Pr.Id)) ?? _selected;
+                _qaRun = await WithQa(s => s.GetLatestRunAsync(_selected.Pr.Id));
+            }
+
+            StateHasChanged();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+    });
+
+    public void Dispose() => ReviewChanges.Changed -= OnReviewChanged;
+
+    private async Task SetTab(Tab tab)
+    {
+        _tab = tab;
+        if (tab == Tab.Growth)
+        {
+            await LoadHistoryAsync();
+        }
+        else if (tab == Tab.Setup)
+        {
+            await LoadSettingsAsync();
+        }
+    }
+
+    private void Flash(ReviewOperationResult result) => Flash(result.Message, result.Ok);
+
+    private void Flash(string message, bool ok)
+    {
+        _flash = message;
+        _flashOk = ok;
+    }
+
+    // ---------------- queue
+
+    private async Task SyncAllAsync()
+    {
+        _syncing = true;
+        _flash = null;
+        try
+        {
+            Flash(await WithReviews(s => s.SyncAllReposAsync()));
+            await ReloadAsync();
+        }
+        catch (Exception ex)
+        {
+            Flash($"Sync failed: {ex.Message}", false);
+        }
+        finally
+        {
+            _syncing = false;
+        }
+    }
+
+    private async Task OpenPrAsync(int prId)
+    {
+        _diff = null;
+        _diffError = null;
+        _comment = "";
+        _selected = await WithReviews(s => s.GetPullRequestDetailAsync(prId));
+        _qaRun = _selected is null ? null : await WithQa(s => s.GetLatestRunAsync(prId));
+        if (_selected is null)
+        {
+            Flash("That pull request is no longer tracked.", false);
+        }
+    }
+
+    private void ClosePr()
+    {
+        _selected = null;
+        _diff = null;
+        _diffError = null;
+    }
+
+    private bool IsCurrentUserAuthor(PrListItem pr) =>
+        pr.AuthorUserId == _userId
+        || (!string.IsNullOrWhiteSpace(_userGitHub) && string.Equals(_userGitHub.Trim(), pr.AuthorGitHubLogin, StringComparison.OrdinalIgnoreCase));
+
+    private IEnumerable<ReviewPersonView> ReviewerCandidates(PrListItem pr) => _people
+        .Where(p => p.Id != pr.AuthorUserId)
+        .Where(p => string.IsNullOrWhiteSpace(p.GitHubUsername) || !string.Equals(p.GitHubUsername, pr.AuthorGitHubLogin, StringComparison.OrdinalIgnoreCase))
+        .OrderByDescending(p => p.Team == pr.Team)
+        .ThenBy(p => p.Name);
+
+    private async Task OnReviewerChanged(ChangeEventArgs e)
+    {
+        if (_selected is null)
+        {
+            return;
+        }
+
+        var reviewerId = e.Value?.ToString();
+        var prId = _selected.Pr.Id;
+        Flash(await WithReviews(s => s.AssignReviewerAsync(prId, reviewerId, _userId)));
+        _selected = await WithReviews(s => s.GetPullRequestDetailAsync(prId));
+        await ReloadAsync();
+    }
+
+    private async Task AnnounceAsync()
+    {
+        if (_selected is null || _announcing)
+        {
+            return;
+        }
+
+        _announcing = true;
+        var prId = _selected.Pr.Id;
+        var baseUrl = Nav.BaseUri;
+        try
+        {
+            Flash(await WithReviews(s => s.AnnouncePullRequestAsync(prId, _userId, baseUrl)));
+            _selected = await WithReviews(s => s.GetPullRequestDetailAsync(prId));
+            await ReloadAsync();
+        }
+        catch (Exception ex)
+        {
+            Flash($"Could not post to #prs: {ex.Message}", false);
+        }
+        finally
+        {
+            _announcing = false;
+        }
+    }
+
+    private async Task RunAiAsync()
+    {
+        if (_selected is null)
+        {
+            return;
+        }
+
+        _runningAi = true;
+        var prId = _selected.Pr.Id;
+        try
+        {
+            Flash(await WithReviews(s => s.RunAiReviewAsync(prId)));
+            _selected = await WithReviews(s => s.GetPullRequestDetailAsync(prId));
+            await ReloadAsync();
+        }
+        catch (Exception ex)
+        {
+            Flash($"AI review failed: {ex.Message}", false);
+        }
+        finally
+        {
+            _runningAi = false;
+        }
+    }
+
+    private async Task LoadDiffAsync()
+    {
+        if (_selected is null)
+        {
+            return;
+        }
+
+        _loadingDiff = true;
+        try
+        {
+            var prId = _selected.Pr.Id;
+            var (files, error) = await WithReviews(s => s.GetPullRequestDiffAsync(prId));
+            _diffError = error;
+            _diff = error is null ? files.ToList() : null;
+        }
+        finally
+        {
+            _loadingDiff = false;
+        }
+    }
+
+    private async Task SubmitAsync(string decision)
+    {
+        if (_selected is null)
+        {
+            return;
+        }
+
+        _submitting = true;
+        var prId = _selected.Pr.Id;
+        try
+        {
+            var result = await WithReviews(s => s.SubmitReviewDecisionAsync(prId, _userId, decision, _comment));
+            Flash(result);
+            if (result.Ok)
+            {
+                _comment = "";
+                _selected = await WithReviews(s => s.GetPullRequestDetailAsync(prId));
+                await ReloadAsync();
+            }
+        }
+        finally
+        {
+            _submitting = false;
+        }
+    }
+
+    private static string DiffClass(string line) => line switch
+    {
+        _ when line.StartsWith("@@") => "rv-dl hunk",
+        _ when line.StartsWith('+') => "rv-dl add",
+        _ when line.StartsWith('-') => "rv-dl del",
+        _ => "rv-dl"
+    };
+
+    private static string StatusLabel(string status) => status switch
+    {
+        PrReviewStatus.NeedsReview => "Needs Review",
+        PrReviewStatus.ChangesRequested => "Changes Requested",
+        PrReviewStatus.Approved => "Approved",
+        _ => status
+    };
+
+    private static string DecisionLabel(string decision) => decision switch
+    {
+        ReviewDecisions.Approved => "approved",
+        ReviewDecisions.ChangesRequested => "requested changes",
+        _ => "commented"
+    };
+
+    private static string Ago(DateTime utc)
+    {
+        var span = DateTime.UtcNow - utc;
+        return span.TotalMinutes < 1 ? "just now"
+            : span.TotalHours < 1 ? $"{(int)span.TotalMinutes}m ago"
+            : span.TotalDays < 1 ? $"{(int)span.TotalHours}h ago"
+            : span.TotalDays < 30 ? $"{(int)span.TotalDays}d ago"
+            : utc.ToLocalTime().ToString("MMM d, yyyy");
+    }
+
+    // ---------------- growth
+
+    private async Task LoadHistoryAsync()
+    {
+        if (!_canManage)
+        {
+            _growthUserId = _userId;
+        }
+        else if (string.IsNullOrEmpty(_growthUserId) || GrowthPeople.All(p => p.Id != _growthUserId))
+        {
+            _growthUserId = GrowthPeople.FirstOrDefault(p => p.Id == _userId)?.Id ?? GrowthPeople.FirstOrDefault()?.Id ?? "";
+        }
+
+        _history = string.IsNullOrEmpty(_growthUserId)
+            ? []
+            : (await WithReviews(s => s.GetDeveloperGrowthHistoryAsync(_growthUserId, _userId, _canManage))).ToList();
+    }
+
+    private async Task SetGrowthTeamAsync(string team)
+    {
+        _growthTeam = team;
+        if (GrowthPeople.All(p => p.Id != _growthUserId))
+        {
+            _growthUserId = GrowthPeople.FirstOrDefault()?.Id ?? "";
+        }
+
+        await LoadHistoryAsync();
+    }
+
+    private async Task OnGrowthUserChanged(ChangeEventArgs e)
+    {
+        if (!_canManage)
+        {
+            return;
+        }
+
+        _growthUserId = e.Value?.ToString() ?? "";
+        await LoadHistoryAsync();
+    }
+
+    private async Task GenerateBriefAsync()
+    {
+        var targetId = _canManage ? _growthUserId : _userId;
+        if (string.IsNullOrEmpty(targetId))
+        {
+            return;
+        }
+
+        _generating = true;
+        try
+        {
+            var (brief, message) = await WithReviews(s => s.GenerateMonthlyBriefAsync(targetId, _period, _userId, _canManage));
+            Flash(message, brief is not null);
+            await LoadHistoryAsync();
+        }
+        catch (Exception ex)
+        {
+            Flash($"Could not generate the brief: {ex.Message}", false);
+        }
+        finally
+        {
+            _generating = false;
+        }
+    }
+
+    private RenderFragment CurveChart(string title, string hint, List<GrowthBriefView> points, Func<GrowthBriefView, int> value, Func<GrowthBriefView, int>? redPart, bool lowerIsBetter, string suffix = "") => __builder =>
+    {
+        const int width = 240, height = 96, top = 14, bottom = 18;
+        var values = points.Select(value).ToList();
+        var max = Math.Max(1, values.Max());
+        var slot = (double)width / Math.Max(1, points.Count);
+        var barWidth = Math.Min(28, slot * 0.55);
+        var first = values.First();
+        var last = values.Last();
+        var delta = last - first;
+        var improving = points.Count > 1 && delta != 0 && (lowerIsBetter ? delta < 0 : delta > 0);
+        var worsening = points.Count > 1 && delta != 0 && !improving;
+        <div class="rv-chart">
+            <div class="rv-chart-head">
+                <strong>@title</strong>
+                @if (points.Count > 1)
+                {
+                    <span class="rv-trend @(improving ? "up" : worsening ? "down" : null)">@(delta > 0 ? "▲" : delta < 0 ? "▼" : "■") @Math.Abs(delta)@suffix</span>
+                }
+            </div>
+            <svg viewBox="0 0 @width @height" class="rv-svg" role="img" aria-label="@title">
+                <line x1="0" x2="@width" y1="@(height - bottom)" y2="@(height - bottom)" class="rv-axis" />
+                @for (var i = 0; i < points.Count; i++)
+                {
+                    var v = values[i];
+                    var h = (height - top - bottom) * (double)v / max;
+                    var x = slot * i + (slot - barWidth) / 2;
+                    var y = height - bottom - h;
+                    var red = redPart is null ? 0 : (height - top - bottom) * (double)redPart(points[i]) / max;
+                    <rect x="@F(x)" y="@F(y)" width="@F(barWidth)" height="@F(Math.Max(h, 1.5))" rx="3" class="rv-bar @(redPart is null ? null : "warn")" />
+                    @if (red > 0)
+                    {
+                        <rect x="@F(x)" y="@F(height - bottom - red)" width="@F(barWidth)" height="@F(red)" rx="3" class="rv-bar crit" />
+                    }
+                    @SvgText(x + barWidth / 2, y - 3, "rv-val", v.ToString())
+                    @SvgText(x + barWidth / 2, height - 4, "rv-lbl", MonthShort(points[i].PeriodKey))
+                }
+            </svg>
+            <small>@hint</small>
+        </div>
+    };
+
+    // Razor reserves <text>, so SVG text nodes are emitted as encoded markup.
+    private static MarkupString SvgText(double x, double y, string cssClass, string content) =>
+        new($"<text x=\"{F(x)}\" y=\"{F(y)}\" class=\"{cssClass}\">{System.Net.WebUtility.HtmlEncode(content)}</text>");
+
+    private static string F(double value) => value.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+
+    private static string MonthShort(string key) =>
+        ReviewPeriods.TryParse(key, out var start, out _) ? start.ToString("MMM", System.Globalization.CultureInfo.InvariantCulture) : key;
+
+    // ---------------- setup
+
+    private async Task LoadSettingsAsync()
+    {
+        _settings = await WithReviews(s => s.GetSettingsAsync());
+        _settingsForm = new ReviewSettingsInput
+        {
+            AiProvider = _settings.AiProvider,
+            AiModel = _settings.AiModel,
+            StagingBaseUrl = _settings.StagingBaseUrl,
+            StagingLoginPath = _settings.StagingLoginPath ?? "/login",
+            StagingTestEmail = _settings.StagingTestEmail,
+            StagingQaAutoOnMerge = _settings.StagingQaAutoOnMerge,
+            StagingQaAutoOnApprove = _settings.StagingQaAutoOnApprove
+        };
+        var env = await WithQa(s => s.DetectPlaywrightAsync());
+        _playwrightReady = env.Ready;
+        _playwrightLabel = env.Ready ? "Playwright Ready" : "Install required";
+        _playwrightDetail = env.Detail;
+    }
+
+    private void OnProviderChanged(ChangeEventArgs e)
+    {
+        var provider = e.Value?.ToString() ?? ReviewAiProviders.OpenAI;
+        var wasPreset = ModelPresets.Any(p => p.Model == _settingsForm.AiModel);
+        _settingsForm.AiProvider = provider;
+        if (wasPreset || string.IsNullOrWhiteSpace(_settingsForm.AiModel))
+        {
+            _settingsForm.AiModel = provider == ReviewAiProviders.Gemini ? "gemini-2.5-flash" : "gpt-4.1-mini";
+        }
+    }
+
+    private async Task SaveSettingsAsync()
+    {
+        _savingSettings = true;
+        try
+        {
+            var input = _settingsForm;
+            Flash(await WithReviews(s => s.SaveSettingsAsync(input, _canManage)));
+            await LoadSettingsAsync();
+        }
+        finally
+        {
+            _savingSettings = false;
+        }
+    }
+
+    private async Task AddRepoAsync()
+    {
+        var input = _repoForm;
+        var result = await WithReviews(s => s.AddRepositoryAsync(input, _canManage));
+        Flash(result);
+        if (result.Ok)
+        {
+            _repoForm = new ReviewRepositoryInput { Team = input.Team };
+            await ReloadAsync();
+        }
+    }
+
+    private async Task ToggleRepoAsync(int id, bool active)
+    {
+        Flash(await WithReviews(s => s.SetRepositoryActiveAsync(id, active, _canManage)));
+        await ReloadAsync();
+    }
+
+    private async Task SyncRepoAsync(int id)
+    {
+        _syncingRepoId = id;
+        try
+        {
+            Flash(await WithReviews(s => s.SyncRepoAsync(id)));
+            await ReloadAsync();
+        }
+        finally
+        {
+            _syncingRepoId = null;
+        }
+    }
+
+    private async Task DeleteRepoAsync(int id)
+    {
+        _confirmDeleteRepoId = null;
+        Flash(await WithReviews(s => s.DeleteRepositoryAsync(id, _canManage)));
+        await ReloadAsync();
+    }
+
+    private async Task<T> WithQa<T>(Func<StagingQaService, Task<T>> action)
+    {
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        return await action(scope.ServiceProvider.GetRequiredService<StagingQaService>());
+    }
+
+    private bool QaBusy => _qaRun?.Status is "Queued" or "Running";
+
+    private bool CanRunStagingQa(PrListItem pr) =>
+        _canManage || (!string.IsNullOrEmpty(pr.AssignedReviewerId) && pr.AssignedReviewerId == _userId);
+
+    private static string QaStatusLabel(string? status) => string.IsNullOrWhiteSpace(status) ? "Not run yet" : status;
+
+    private static string QaStatusClass(string? status) => (status ?? "none").ToLowerInvariant();
+
+    private async Task RunStagingQaAsync()
+    {
+        if (_selected is null)
+        {
+            return;
+        }
+
+        var prId = _selected.Pr.Id;
+        Flash(await WithQa(s => s.QueueManualRunAsync(prId, _userId)));
+        _qaRun = await WithQa(s => s.GetLatestRunAsync(prId));
+    }
+
+}

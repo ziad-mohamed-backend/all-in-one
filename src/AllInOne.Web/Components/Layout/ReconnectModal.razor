@@ -1,30 +1,51 @@
-﻿<script type="module" src="@Assets["Components/Layout/ReconnectModal.razor.js"]"></script>
+<script type="module" src="@Assets["Components/Layout/ReconnectModal.razor.js"]"></script>
 
 <dialog id="components-reconnect-modal" data-nosnippet>
     <div class="components-reconnect-container">
         <div class="components-rejoining-animation" aria-hidden="true">
-            <div></div>
-            <div></div>
+            <svg class="aio-reconnect-ring" viewBox="0 0 48 48" fill="none">
+                <defs>
+                    <linearGradient id="aioReconnectGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#c084fc" />
+                        <stop offset="55%" stop-color="#818cf8" />
+                        <stop offset="100%" stop-color="#2bac76" />
+                    </linearGradient>
+                </defs>
+                <circle class="aio-reconnect-track" cx="24" cy="24" r="19" stroke-width="2.75" />
+                <circle class="aio-reconnect-arc" cx="24" cy="24" r="19" stroke="url(#aioReconnectGrad)" stroke-width="2.75" stroke-linecap="round" />
+            </svg>
+            <span class="aio-reconnect-core"></span>
         </div>
-        <p class="components-reconnect-first-attempt-visible">
-            Rejoining the server...
+
+        <div class="aio-reconnect-offline-icon components-reconnect-failed-visible components-pause-visible components-resume-failed-visible" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M8.5 16.5a5 5 0 0 1 7 0" />
+                <path d="M5 13a10 10 0 0 1 14 0" />
+                <circle cx="12" cy="19.5" r="1" fill="currentColor" stroke="none" />
+            </svg>
+        </div>
+
+        <p class="aio-reconnect-title components-reconnect-first-attempt-visible">
+            Reconnecting…
         </p>
-        <p class="components-reconnect-repeated-attempt-visible">
-            Rejoin failed... trying again in <span id="components-seconds-to-next-attempt"></span> seconds.
+        <p class="aio-reconnect-title components-reconnect-repeated-attempt-visible">
+            Reconnecting…<span id="components-seconds-to-next-attempt" class="aio-sr-only"></span>
         </p>
-        <p class="components-reconnect-failed-visible">
-            Failed to rejoin.<br />Please retry or reload the page.
+
+        <p class="aio-reconnect-title components-reconnect-failed-visible">
+            Connection lost
         </p>
-        <button id="components-reconnect-button" class="components-reconnect-failed-visible">
-            Retry
+        <button id="components-reconnect-button" class="aio-reconnect-btn components-reconnect-failed-visible">
+            Reconnect
         </button>
-        <p class="components-pause-visible">
-            The session has been paused by the server.
+
+        <p class="aio-reconnect-title components-pause-visible">
+            Session paused
         </p>
-        <p class="components-resume-failed-visible">
-            Failed to resume the session.<br />Please retry or reload the page.
+        <p class="aio-reconnect-title components-resume-failed-visible">
+            Connection lost
         </p>
-        <button id="components-resume-button" class="components-pause-visible components-resume-failed-visible">
+        <button id="components-resume-button" class="aio-reconnect-btn components-pause-visible components-resume-failed-visible">
             Resume
         </button>
     </div>

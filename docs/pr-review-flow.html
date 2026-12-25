@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Expertex — شرح فلو الـ PR Review والـ Learning Curve</title>
+  <style>
+    :root {
+      --aubergine: #3f0e40;
+      --aubergine-2: #522653;
+      --bg: #f7f8fa;
+      --card: #ffffff;
+      --text: #1d1c1d;
+      --muted: #616061;
+      --line: #e5e7eb;
+      --blue: #1264a3;
+      --blue-soft: #eef6fb;
+      --green: #007a5a;
+      --green-soft: #e3f5ee;
+      --amber: #c97316;
+      --amber-soft: #fdf3e6;
+      --red: #d91b54;
+      --red-soft: #fdecef;
+      --purple: #6b4fd6;
+      --purple-soft: #f0edfc;
+      --teal: #0e8a8a;
+      --teal-soft: #def4f3;
+      --mono: Consolas, "Courier New", monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.75;
+    }
+    code, .ltr {
+      direction: ltr;
+      unicode-bidi: isolate;
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 0.88em;
+      background: #f1f3f5;
+      color: #2b2d42;
+      padding: 1px 6px;
+      border-radius: 5px;
+    }
+    .hero {
+      background: linear-gradient(135deg, var(--aubergine) 0%, var(--aubergine-2) 100%);
+      color: #fff;
+      padding: 36px 24px 32px;
+    }
+    .hero-inner {
+      max-width: 1080px;
+      margin: 0 auto;
+    }
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255,255,255,0.14);
+      border: 1px solid rgba(255,255,255,0.22);
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      margin-bottom: 12px;
+    }
+    .hero h1 { margin: 0 0 8px; font-size: 28px; font-weight: 800; }
+    .hero p { margin: 0; color: rgba(255,255,255,0.88); font-size: 15px; max-width: 760px; }
+    .nav-bar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: #fff;
+      border-bottom: 1px solid var(--line);
+      padding: 10px 24px;
+    }
+    .nav-inner {
+      max-width: 1080px;
+      margin: 0 auto;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .nav-link {
+      text-decoration: none;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 8px;
+      transition: background 0.12s, color 0.12s;
+    }
+    .nav-link:hover { background: var(--purple-soft); color: var(--aubergine); }
+    main {
+      max-width: 1080px;
+      margin: 24px auto 64px;
+      padding: 0 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+    section.card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 24px 26px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+      scroll-margin-top: 68px;
+    }
+    h2 {
+      margin: 0 0 6px;
+      font-size: 20px;
+      color: var(--aubergine);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .sub { margin: 0 0 18px; color: var(--muted); font-size: 14px; }
+    .roles-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+    }
+    .role-box {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 16px;
+      background: #fcfcfd;
+    }
+    .role-tag {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+    .t-purple { background: var(--purple-soft); color: var(--purple); }
+    .t-blue { background: var(--blue-soft); color: var(--blue); }
+    .t-green { background: var(--green-soft); color: var(--green); }
+    .t-amber { background: var(--amber-soft); color: var(--amber); }
+    .t-red { background: var(--red-soft); color: var(--red); }
+    .t-teal { background: var(--teal-soft); color: var(--teal); }
+    .role-box h3 { margin: 0 0 6px; font-size: 16px; }
+    .role-box p { margin: 0; font-size: 13.5px; color: var(--muted); }
+    .svg-wrap {
+      overflow-x: auto;
+      background: #fafbfc;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 18px;
+      direction: ltr;
+    }
+    .steps {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .step {
+      display: flex;
+      gap: 16px;
+      align-items: flex-start;
+      padding: 16px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fff;
+    }
+    .step-num {
+      flex: none;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--aubergine);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 15px;
+    }
+    .step h3 { margin: 0 0 4px; font-size: 16px; }
+    .step p { margin: 0; font-size: 14px; color: var(--muted); }
+    .decisions {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+      margin-top: 12px;
+    }
+    .dec {
+      border-radius: 12px;
+      padding: 16px;
+      border: 1px solid;
+    }
+    .dec.ok { background: var(--green-soft); border-color: #b5e3d1; }
+    .dec.warn { background: var(--red-soft); border-color: #f4bfd0; }
+    .dec.info { background: var(--blue-soft); border-color: #bfdcf0; }
+    .dec h4 { margin: 0 0 6px; font-size: 15px; }
+    .dec p { margin: 0; font-size: 13.5px; color: #2d2d2d; }
+    .scenario {
+      border-right: 4px solid var(--aubergine);
+      background: #faf8fb;
+      border-radius: 10px;
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .sc-item {
+      display: flex;
+      gap: 10px;
+      align-items: baseline;
+      font-size: 14px;
+    }
+    .sc-time {
+      flex: none;
+      font-weight: 800;
+      color: var(--aubergine);
+      min-width: 84px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th, td {
+      text-align: right;
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--line);
+    }
+    th {
+      background: #f6f7f9;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .pill {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .note-box {
+      background: #fffbeb;
+      border: 1px solid #f6d88b;
+      border-radius: 10px;
+      padding: 14px 16px;
+      font-size: 14px;
+      color: #6b4e09;
+      margin-top: 14px;
+    }
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      padding-bottom: 32px;
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-inner">
+      <div class="hero-badge">Expertex Internal Hub · Code Reviews &amp; Growth</div>
+      <h1>فلو الـ PR Review والـ Learning Curve — خطوة بخطوة</h1>
+      <p>شرح واضح وبسيط لإزاي مراجعة الكود بتشتغل بين الـ <code>Author</code> والـ <code>Reviewer</code> والـ <code>AI</code>، وإزاي السيستم بيحوّل المراجعات دي آخر كل شهر لتقرير تطوّر وخطة مذاكرة للـ <code>TeamLead</code> من غير درجات رقمية محرجة بين التيم.</p>
+    </div>
+  </header>
+
+  <nav class="nav-bar">
+    <div class="nav-inner">
+      <a class="nav-link" href="#roles">الأدوار</a>
+      <a class="nav-link" href="#diagram">رسمة الفلو</a>
+      <a class="nav-link" href="#steps">الخطوات بالتفصيل</a>
+      <a class="nav-link" href="#decisions">قرارات المراجعة</a>
+      <a class="nav-link" href="#growth">الـ Learning Curve وخطة المذاكرة</a>
+      <a class="nav-link" href="#example">مثال عملي</a>
+      <a class="nav-link" href="#statuses">معاني الحالات</a>
+    </div>
+  </nav>
+
+  <main>
+    <section id="roles" class="card">
+      <h2>1. مين بيعمل إيه في الفلو؟</h2>
+      <p class="sub">كل دور له وظيفة واضحة عشان المراجعة تبقى سريعة ومحايدة ومن غير حساسية بين الزمايل.</p>
+      <div class="roles-grid">
+        <div class="role-box">
+          <span class="role-tag t-purple">Owner / TeamLead</span>
+          <h3>الإعداد والتوجيه</h3>
+          <p>بيربط كل موظف بـ <code>Team</code> (<code>Backend</code> أو <code>Frontend</code>) و<code>GitHub Username</code>، يضيف الـ Repos، ويعيّن المراجعين، ويشوف تقرير الـ <b>Growth &amp; Coaching</b> وخطة المذاكرة الشهرية.</p>
+        </div>
+        <div class="role-box">
+          <span class="role-tag t-blue">Author (صاحب الـ PR)</span>
+          <h3>كتابة الكود وحل الملاحظات</h3>
+          <p>بيفتح الـ Pull Request على GitHub، يرد على أسئلة الفهم والتعديلات، ولو جاله <code>Changes Requested</code> بيرفع Commit جديد بالحل. <b>ممنوع يوافق على الـ PR بتاعه.</b></p>
+        </div>
+        <div class="role-box">
+          <span class="role-tag t-green">Reviewer (المراجع)</span>
+          <h3>المراجعة التقنية الصافية</h3>
+          <p>زميل أو TeamLead من نفس التيم. بيبص على الـ Diff وملاحظات الـ AI، ويختار <code>Approve</code> أو <code>Request Changes</code> أو <code>Comment</code> — <b>من غير ما يدي درجة رقمية لزميله.</b></p>
+        </div>
+        <div class="role-box">
+          <span class="role-tag t-amber">AI First-Pass Reviewer</span>
+          <h3>المساعد الأول والتحليل</h3>
+          <p>بيقرأ الـ Diff وقواعد الـ Repo، ويطلّع ملخص + ملاحظات (<code>Critical</code> / <code>Warning</code> / <code>Suggestion</code>) + سؤالين للتأكد إن الكود مفهوم مش Copy-Paste، ويحلل اتساع المهارات آخر الشهر.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="diagram" class="card">
+      <h2>2. رسمة الفلو الكاملة (End-to-End Flow)</h2>
+      <p class="sub">من لحظة فتح الـ PR على GitHub لحد ما يتقبل ويتسجّل أثره في الـ Learning Curve الشهري.</p>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 980 340" width="100%" style="min-width:760px; display:block;" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#616061"/>
+            </marker>
+            <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#d91b54"/>
+            </marker>
+            <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#007a5a"/>
+            </marker>
+          </defs>
+
+          <!-- Step 1 -->
+          <rect x="16" y="42" width="150" height="82" rx="12" fill="#f0edfc" stroke="#6b4fd6" stroke-width="1.6"/>
+          <text x="91" y="68" text-anchor="middle" font-size="12" font-weight="700" fill="#6b4fd6">STEP 1</text>
+          <text x="91" y="88" text-anchor="middle" font-size="13.5" font-weight="800" fill="#1d1c1d">Open PR on GitHub</text>
+          <text x="91" y="108" text-anchor="middle" font-size="11.5" fill="#616061">Author pushes branch</text>
+
+          <line x1="166" y1="83" x2="206" y2="83" stroke="#616061" stroke-width="1.8" marker-end="url(#arr)"/>
+
+          <!-- Step 2 -->
+          <rect x="210" y="42" width="160" height="82" rx="12" fill="#eef6fb" stroke="#1264a3" stroke-width="1.6"/>
+          <text x="290" y="68" text-anchor="middle" font-size="12" font-weight="700" fill="#1264a3">STEP 2</text>
+          <text x="290" y="88" text-anchor="middle" font-size="13.5" font-weight="800" fill="#1d1c1d">Sync GitHub</text>
+          <text x="290" y="108" text-anchor="middle" font-size="11.5" fill="#616061">Backend / Frontend Queue</text>
+
+          <line x1="370" y1="83" x2="410" y2="83" stroke="#616061" stroke-width="1.8" marker-end="url(#arr)"/>
+
+          <!-- Step 3 -->
+          <rect x="414" y="42" width="175" height="82" rx="12" fill="#fdf3e6" stroke="#c97316" stroke-width="1.6"/>
+          <text x="501" y="68" text-anchor="middle" font-size="12" font-weight="700" fill="#c97316">STEP 3</text>
+          <text x="501" y="88" text-anchor="middle" font-size="13.5" font-weight="800" fill="#1d1c1d">Assign Reviewer + AI</text>
+          <text x="501" y="108" text-anchor="middle" font-size="11.5" fill="#616061">Findings + 2 Questions</text>
+
+          <line x1="589" y1="83" x2="629" y2="83" stroke="#616061" stroke-width="1.8" marker-end="url(#arr)"/>
+
+          <!-- Step 4 -->
+          <rect x="633" y="42" width="150" height="82" rx="12" fill="#ffffff" stroke="#3f0e40" stroke-width="2"/>
+          <text x="708" y="68" text-anchor="middle" font-size="12" font-weight="700" fill="#3f0e40">STEP 4</text>
+          <text x="708" y="88" text-anchor="middle" font-size="13.5" font-weight="800" fill="#1d1c1d">Human Review</text>
+          <text x="708" y="108" text-anchor="middle" font-size="11.5" fill="#616061">Reads Diff + AI notes</text>
+
+          <!-- Approve path -->
+          <line x1="783" y1="83" x2="820" y2="83" stroke="#007a5a" stroke-width="2" marker-end="url(#arr-green)"/>
+          <rect x="824" y="42" width="140" height="82" rx="12" fill="#e3f5ee" stroke="#007a5a" stroke-width="1.8"/>
+          <text x="894" y="68" text-anchor="middle" font-size="12" font-weight="800" fill="#007a5a">APPROVED ✓</text>
+          <text x="894" y="88" text-anchor="middle" font-size="13" font-weight="700" fill="#1d1c1d">DM to Author</text>
+          <text x="894" y="108" text-anchor="middle" font-size="11.5" fill="#0b5e44">Ready to Merge</text>
+
+          <!-- Changes Requested loop -->
+          <path d="M 708 124 L 708 192 L 290 192 L 290 128" fill="none" stroke="#d91b54" stroke-width="2" stroke-dasharray="6,4" marker-end="url(#arr-red)"/>
+          <rect x="385" y="172" width="230" height="36" rx="18" fill="#fdecef" stroke="#d91b54" stroke-width="1.4"/>
+          <text x="500" y="195" text-anchor="middle" font-size="12.5" font-weight="700" fill="#b0164a">Changes Requested → New Commit → Needs Review</text>
+
+          <!-- Monthly Growth flow -->
+          <path d="M 894 124 L 894 270 L 728 270" fill="none" stroke="#3f0e40" stroke-width="2" marker-end="url(#arr)"/>
+          <rect x="190" y="232" width="534" height="76" rx="14" fill="#3f0e40"/>
+          <text x="457" y="261" text-anchor="middle" font-size="14.5" font-weight="800" fill="#ffffff">STEP 5 · Monthly Growth &amp; Coaching Brief (No 0–100 Grade)</text>
+          <text x="457" y="286" text-anchor="middle" font-size="12.5" fill="#ead6eb">Learning Curve Charts  ·  Recurring vs Resolved Patterns  ·  Tech Breadth  ·  Next Month Study Plan</text>
+        </svg>
+      </div>
+    </section>
+
+    <section id="steps" class="card">
+      <h2>3. الخطوات بالتفصيل داخل البرنامج</h2>
+      <p class="sub">إزاي التيم بيشتغل يوم بيوم جوه Expertex.</p>
+      <div class="steps">
+        <div class="step">
+          <div class="step-num">1</div>
+          <div>
+            <h3>الإعداد مرة واحدة (<code>Admin</code> + <code>Reviews → Setup</code>)</h3>
+            <p>الـ <code>Owner</code> بيدخل على <code>Admin</code> ويحدد لكل موظف الـ <code>Team</code> (<code>Backend</code> أو <code>Frontend</code>) والـ <code>GitHub Username</code> بتاعه. بعدها في <code>Reviews → Setup</code> بيضيف الـ Repos ويحط لكل Repo قواعد المراجعة الخاصة بيه، ويحط GitHub Token وAPI Key بتاع <code>OpenAI</code> أو <code>Gemini</code> (ولو محطش API Key لسه، الـ Built-in Analyzer شغال تلقائي).</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <div>
+            <h3>سحب الـ PRs وتوزيعها حسب التيم (<code>PR Queue</code>)</h3>
+            <p>لما أي ديفلوبر يفتح PR على GitHub، بتضغط <code>Sync GitHub</code>. السيستم بيسحب آخر 30 PR لكل Repo، يربط كل PR بصاحبه تلقائي عن طريق الـ GitHub Username، ويظهره تحت تيمه (<code>Backend</code> أو <code>Frontend</code>) بحالة <code>Needs Review</code> ومعاه حجم التغيير (<code>+Additions / -Deletions</code>) ومستوى التعقيد المبدئي.</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <div>
+            <h3>تعيين المراجع وتشغيل الـ AI First-Pass Review</h3>
+            <p>بتفتح كارت الـ PR وتختار <code>Assigned Reviewer</code> من التيم (السيستم بيستبعد صاحب الـ PR تلقائياً، ويبعت DM للمراجع في الشات). بعدها بتضغط <code>Run AI Review</code> — الـ AI بيسحب الـ Diff ويطلّع:</p>
+            <p>• ملخص سريع للـ PR وتصنيف تعقيده (<code>Simple</code> / <code>Moderate</code> / <code>Complex</code>).<br/>
+               • ملاحظات مصنّفة (<code>Critical</code>، <code>Warning</code>، <code>Suggestion</code>) في الأمن والأداء والـ Bugs والمعمارية.<br/>
+               • <b>سؤالين فهم للـ Author</b> يساعدوا المراجع يتأكد إن الديفلوبر فاهم الكود مش مجرد Copy-Paste من AI.</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">4</div>
+          <div>
+            <h3>مراجعة الـ Diff واتخاذ القرار البشري</h3>
+            <p>المراجع بيضغط <code>Load Diff</code> يشوف التعديلات سطر بسطر بالأخضر والأحمر، يراجع ملاحظات الـ AI، وبعدين ياخد قرار تقني صافي من الثلاث قرارات تحت.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="decisions" class="card">
+      <h2>4. قرارات المراجعة الثلاثة (وإيه اللي بيحصل بعدها)</h2>
+      <p class="sub">كل قرار بيسجل في الـ Timeline ويبعت DM فوري للطرف التاني في الشات.</p>
+      <div class="decisions">
+        <div class="dec ok">
+          <h4>✓ Approve (موافقة)</h4>
+          <p>الكود تمام وجاهز للـ Merge على GitHub. الحالة بتتحول لـ <code>Approved</code> ويتبعت DM لصاحب الـ PR. (ممنوع صاحب الـ PR يضغطها لنفسه).</p>
+        </div>
+        <div class="dec warn">
+          <h4>↺ Request Changes (تعديلات مطلوبة)</h4>
+          <p>فيه Bug أو مشكلة أمان أو تحسين مهم لازم يتعمل قبل الدمج. الحالة بتتحول لـ <code>Changes Requested</code>. أول ما الديفلوبر يرفع Commit جديد بالحل ونعمل <code>Sync GitHub</code>، الحالة بترجع تلقائي لـ <code>Needs Review</code>.</p>
+        </div>
+        <div class="dec info">
+          <h4>💬 Comment (تعليق / نقاش)</h4>
+          <p>سؤال أو ملاحظة للنقاش من غير ما تغيّر حالة الـ PR، ومسموح لصاحب الـ PR نفسه يرد بيها.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="growth" class="card">
+      <h2>5. آخر الشهر: الـ Learning Curve وخطة المذاكرة (<code>Growth &amp; Coaching</code>)</h2>
+      <p class="sub">بدل درجة رقمية ظالمة من 100، السيستم بيطلع تقرير أدلة شهري ويتحفظ في الداتابيز عشان تبان رحلة التطوّر.</p>
+      <div class="roles-grid">
+        <div class="role-box">
+          <span class="role-tag t-purple">Learning Curve</span>
+          <h3>4 رسومات من شهر للتاني</h3>
+          <p>بتورّيك هل الأخطاء الخطيرة بتقل مع الوقت؟ هل الديفلوبر بدأ يشيل PRs أعقد؟ هل التزامه بالمواعيد ومشاركته في مراجعة زمايله بتزيد؟</p>
+        </div>
+        <div class="role-box">
+          <span class="role-tag t-green">Recurring vs Resolved</span>
+          <h3>تعلّم حقيقي vs Copy-Paste</h3>
+          <p>السيستم بيقارن الشهر ده بالشهر اللي فات: المشاكل اللي اختفت بتظهر في <b>Resolved Since Last Month</b>، واللي لسه بتتكرر بتظهر في <b>Recurring Patterns</b>.</p>
+        </div>
+        <div class="role-box">
+          <span class="role-tag t-teal">Tech Breadth</span>
+          <h3>اتساع المهارات</h3>
+          <p>بيحلل ملفات الـ PRs عشان يقولك الديفلوبر ده شغال <code>.NET</code> بس، ولا بيلمس كمان <code>EF Core / SQL</code> و<code>Testing</code> و<code>Docker</code> و<code>Frontend</code> وهكذا.</p>
+        </div>
+        <div class="role-box">
+          <span class="role-tag t-amber">For TeamLead</span>
+          <h3>Coaching &amp; Next Month Study Plan</h3>
+          <p>بيقترح للـ <code>TeamLead</code> خطوات عملية للـ 1-on-1 ومعاها <b>2–3 مواضيع محددة يبدأ المطور يذاكرها الشهر الجاي</b> وليه كل موضوع مهم له دلوقتي.</p>
+        </div>
+      </div>
+      <div class="note-box">
+        <b>الخصوصية:</b> الـ <code>Owner</code> والـ <code>TeamLead</code> بيشوفوا تقارير كل التيم (مع فلتر <code>Backend</code> / <code>Frontend</code>)، أما أي <code>Developer</code> فيشوف تقريره الشخصي وخطته هو بس — مفيش أي مقارنة محرجة بين الزمايل.
+      </div>
+    </section>
+
+    <section id="example" class="card">
+      <h2>6. مثال عملي سريع (سيناريو حقيقي)</h2>
+      <p class="sub">تخيّل ديفلوبر Backend اسمه أحمد فتح PR لـ API جديد:</p>
+      <div class="scenario">
+        <div class="sc-item"><span class="sc-time">1. فتح PR</span><span>أحمد رفع PR رقم <code>#42</code> على repo الـ Backend وعملنا <code>Sync GitHub</code> → نزل في <code>Backend</code> بحالة <code>Needs Review</code>.</span></div>
+        <div class="sc-item"><span class="sc-time">2. تعيين + AI</span><span>الـ TeamLead عيّن سارة كمراجعة وشغّلت <code>Run AI Review</code> → الـ AI لقط <code>Critical</code> (مشكلة N+1 query جوه Loop) وكتب سؤالين للتأكد إن أحمد فاهم الـ query execution.</span></div>
+        <div class="sc-item"><span class="sc-time">3. تعديل مطلوب</span><span>سارة راجعت الـ Diff وكتبتله الملاحظة وضغطت <code>Request Changes</code> → وصل لأحمد DM فوراً، وحالة الـ PR بقت <code>Changes Requested</code>.</span></div>
+        <div class="sc-item"><span class="sc-time">4. الحل</span><span>أحمد صلح الـ query بـ <code>Include</code> ورفع Commit جديد → بعد <code>Sync GitHub</code> الـ PR رجع تلقائي لـ <code>Needs Review</code>، وسارة راجعته وضغطت <code>Approve</code>.</span></div>
+        <div class="sc-item"><span class="sc-time">5. آخر الشهر</span><span>في <code>Growth &amp; Coaching</code> ظهر للـ TeamLead إن أحمد قوي في APIs بس محتاج يذاكر <b>EF Core Query Performance &amp; Indexing</b> الشهر الجاي — وفي الشهر اللي بعده لما المشكلة اختفت، ظهرت تحت <b>Resolved Since Last Month</b> وبان التحسن في الـ Learning Curve!</span></div>
+      </div>
+    </section>
+
+    <section id="statuses" class="card">
+      <h2>7. دليل سريع للحالات والألوان</h2>
+      <p class="sub">كل Badge هتشوفها في صفحة <code>/reviews</code> معناها إيه بالظبط.</p>
+      <table>
+        <thead>
+          <tr>
+            <th>الـ Badge</th>
+            <th>النوع</th>
+            <th>المعنى</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="pill t-amber">Needs Review</span></td>
+            <td>حالة المراجعة</td>
+            <td>الـ PR جديد أو اترفعله Commit جديد ومستني مراجع يبص عليه.</td>
+          </tr>
+          <tr>
+            <td><span class="pill t-red">Changes Requested</span></td>
+            <td>حالة المراجعة</td>
+            <td>المراجع طلب تعديلات قبل الموافقة، والـ PR حالياً عند الـ Author.</td>
+          </tr>
+          <tr>
+            <td><span class="pill t-green">Approved</span></td>
+            <td>حالة المراجعة</td>
+            <td>المراجع وافق على الكود والـ PR جاهز للـ Merge على GitHub.</td>
+          </tr>
+          <tr>
+            <td><span class="pill t-red">Critical</span></td>
+            <td>ملاحظة AI</td>
+            <td>مشكلة خطيرة (أمان، Bug مؤكد، كسر بيانات) لازم تتصلح قبل الدمج.</td>
+          </tr>
+          <tr>
+            <td><span class="pill t-amber">Warning</span></td>
+            <td>ملاحظة AI</td>
+            <td>مشكلة أداء أو Edge case أو تصميم ضعيف يستحسن يتعدل.</td>
+          </tr>
+          <tr>
+            <td><span class="pill t-blue">Suggestion</span></td>
+            <td>ملاحظة AI</td>
+            <td>تحسين بسيط في القراءة أو التنظيم (اختياري).</td>
+          </tr>
+          <tr>
+            <td><span class="pill t-purple">Simple / Moderate / Complex</span></td>
+            <td>تعقيد الـ PR</td>
+            <td>تصنيف حجم وتعقيد الشغل عشان التقييم يراعي صعوبة المهمة مش العدد بس.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <footer>
+    Expertex Internal Team Hub · <code>docs/pr-review-flow.html</code> · يعمل Offline بالكامل بدون إنترنت
+  </footer>
+</body>
+</html>
